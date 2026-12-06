@@ -288,7 +288,10 @@ function submit(): void {
                             :id="`card-term-${card.key}`"
                             v-model="card.term"
                             rows="1"
-                            :class="[textareaClass, 'field-sizing-content']"
+                            :class="[
+                                textareaClass,
+                                'field-sizing-content resize-none',
+                            ]"
                             placeholder="Term"
                             :aria-invalid="!!errors[`cards.${index}.term`]"
                         />
@@ -301,7 +304,10 @@ function submit(): void {
                         <textarea
                             v-model="card.definition"
                             rows="1"
-                            :class="[textareaClass, 'field-sizing-content']"
+                            :class="[
+                                textareaClass,
+                                'field-sizing-content resize-none',
+                            ]"
                             placeholder="Definition"
                             :aria-invalid="
                                 !!errors[`cards.${index}.definition`]
