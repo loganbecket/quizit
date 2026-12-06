@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Form, Head } from '@inertiajs/vue3';
+import { onBeforeUnmount, onMounted, ref } from 'vue';
 import InputError from '@/components/InputError.vue';
 import PasswordInput from '@/components/PasswordInput.vue';
 import TextLink from '@/components/TextLink.vue';
@@ -10,9 +11,79 @@ import { Spinner } from '@/components/ui/spinner';
 import { login } from '@/routes';
 import { store } from '@/routes/register';
 
-defineProps<{
+const props = defineProps<{
     passwordRules: string;
+    turnstileSiteKey?: string | null;
 }>();
+
+type TurnstileApi = {
+    render: (
+        element: HTMLElement,
+        options: { sitekey: string; theme?: string },
+    ) => string;
+    reset: (widgetId: string) => void;
+    remove: (widgetId: string) => void;
+};
+
+declare global {
+    interface Window {
+        turnstile?: TurnstileApi;
+    }
+}
+
+const turnstileScript =
+    'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+const turnstileElement = ref<HTMLElement | null>(null);
+let turnstileWidgetId: string | null = null;
+
+function loadTurnstile(): Promise<TurnstileApi> {
+    if (window.turnstile) {
+        return Promise.resolve(window.turnstile);
+    }
+
+    return new Promise((resolve, reject) => {
+        let script = document.querySelector<HTMLScriptElement>(
+            `script[src="${turnstileScript}"]`,
+        );
+
+        if (!script) {
+            script = document.createElement('script');
+            script.src = turnstileScript;
+            script.async = true;
+            document.head.appendChild(script);
+        }
+
+        script.addEventListener('load', () => resolve(window.turnstile!));
+        script.addEventListener('error', reject);
+    });
+}
+
+function resetTurnstile(): void {
+    if (window.turnstile && turnstileWidgetId) {
+        window.turnstile.reset(turnstileWidgetId);
+    }
+}
+
+onMounted(async () => {
+    if (!props.turnstileSiteKey) {
+        return;
+    }
+
+    const turnstile = await loadTurnstile();
+
+    if (turnstileElement.value) {
+        turnstileWidgetId = turnstile.render(turnstileElement.value, {
+            sitekey: props.turnstileSiteKey,
+            theme: 'auto',
+        });
+    }
+});
+
+onBeforeUnmount(() => {
+    if (window.turnstile && turnstileWidgetId) {
+        window.turnstile.remove(turnstileWidgetId);
+    }
+});
 
 defineOptions({
     layout: {
@@ -28,6 +99,7 @@ defineOptions({
     <Form
         v-bind="store.form()"
         :reset-on-success="['password', 'password_confirmation']"
+        @error="resetTurnstile"
         v-slot="{ errors, processing }"
         class="flex flex-col gap-6"
     >
@@ -87,6 +159,22 @@ defineOptions({
                     :passwordrules="passwordRules"
                 />
                 <InputError :message="errors.password_confirmation" />
+            </div>
+
+            <div class="sr-only" aria-hidden="true">
+                <label for="website">Website</label>
+                <input
+                    id="website"
+                    type="text"
+                    name="website"
+                    tabindex="-1"
+                    autocomplete="off"
+                />
+            </div>
+
+            <div v-if="turnstileSiteKey" class="grid gap-2">
+                <div ref="turnstileElement" class="flex justify-center" />
+                <InputError :message="errors['cf-turnstile-response']" />
             </div>
 
             <Button
