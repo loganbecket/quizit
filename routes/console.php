@@ -8,5 +8,4 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-Schedule::command('model:prune')->daily();
 Schedule::command('db:backup', ['--keep' => 1])->timezone('America/Chicago')->dailyAt('02:30');

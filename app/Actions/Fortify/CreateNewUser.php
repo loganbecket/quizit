@@ -4,8 +4,9 @@ namespace App\Actions\Fortify;
 
 use App\Concerns\PasswordValidationRules;
 use App\Concerns\ProfileValidationRules;
+use App\Models\Invitation;
 use App\Models\User;
-use App\Rules\Turnstile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
@@ -16,45 +17,43 @@ class CreateNewUser implements CreatesNewUsers
     use PasswordValidationRules, ProfileValidationRules;
 
     /**
-     * Validate and create a newly registered user.
+     * Create an account for a person who opened a valid invitation link.
+     * The account uses the invited email address, which the link proves that
+     * the person controls, so the account starts out verified.
      *
      * @param  array<string, string>  $input
      */
     public function create(array $input): User
     {
         $this->ensureIsNotRateLimited();
-        $this->rejectBots($input);
+
+        $invitation = Invitation::findValid($input['invitation'] ?? null);
+
+        if ($invitation === null) {
+            throw ValidationException::withMessages([
+                'email' => __('This invitation link is invalid, expired, or already used.'),
+            ]);
+        }
+
+        $input['email'] = $invitation->email;
 
         Validator::make($input, [
             ...$this->profileRules(),
             'password' => $this->passwordRules(),
-            ...(Turnstile::enabled() ? ['cf-turnstile-response' => ['required', new Turnstile(request()->ip())]] : []),
-        ], [
-            'cf-turnstile-response.required' => __('Please complete the bot check.'),
         ])->validate();
 
-        return User::create([
-            'name' => $input['name'],
-            'email' => $input['email'],
-            'password' => $input['password'],
-        ]);
-    }
-
-    /**
-     * Reject the sign-up when the hidden "website" field is filled in.
-     * People never see that field, but many bots fill in every field.
-     *
-     * @param  array<string, string>  $input
-     *
-     * @throws ValidationException
-     */
-    private function rejectBots(array $input): void
-    {
-        if (filled($input['website'] ?? null)) {
-            throw ValidationException::withMessages([
-                'email' => __('We could not create your account. Please try again.'),
+        return DB::transaction(function () use ($input, $invitation): User {
+            $user = User::create([
+                'name' => $input['name'],
+                'email' => $input['email'],
+                'password' => $input['password'],
             ]);
-        }
+
+            $user->forceFill(['email_verified_at' => now()])->save();
+            $invitation->forceFill(['accepted_at' => now()])->save();
+
+            return $user;
+        });
     }
 
     /**

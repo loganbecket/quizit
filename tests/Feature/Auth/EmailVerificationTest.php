@@ -12,19 +12,6 @@ beforeEach(function () {
     $this->skipUnlessFortifyHas(Features::emailVerification());
 });
 
-test('registration sends a verification email', function () {
-    Notification::fake();
-
-    $this->post(route('register.store'), [
-        'name' => 'Test User',
-        'email' => 'test@example.com',
-        'password' => 'password',
-        'password_confirmation' => 'password',
-    ]);
-
-    Notification::assertSentTo(User::firstWhere('email', 'test@example.com'), VerifyEmail::class);
-});
-
 test('unverified users are redirected to the verification notice', function () {
     $user = User::factory()->unverified()->create();
 
