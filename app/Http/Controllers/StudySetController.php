@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\MatchGameRequest;
 use App\Http\Requests\StudySetRequest;
 use App\Models\Card;
 use App\Models\Course;
@@ -14,6 +15,7 @@ use App\Support\StudyDeck;
 use App\Support\StudyPages;
 use App\Support\StudySetSummary;
 use App\Support\TermKnowledge;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -200,6 +202,26 @@ class StudySetController extends Controller
         Gate::authorize('view', $studySet);
 
         return $this->pages->learn(StudyDeck::forSet($studySet));
+    }
+
+    /**
+     * Show the timed matching game.
+     */
+    public function match(StudySet $studySet): Response|RedirectResponse
+    {
+        Gate::authorize('view', $studySet);
+
+        return $this->pages->match(StudyDeck::forSet($studySet));
+    }
+
+    /**
+     * Save a finished matching game.
+     */
+    public function storeMatch(MatchGameRequest $request, StudySet $studySet): JsonResponse
+    {
+        Gate::authorize('view', $studySet);
+
+        return $this->pages->storeMatch($request, StudyDeck::forSet($studySet));
     }
 
     /**

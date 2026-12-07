@@ -91,6 +91,8 @@ export type DeckInfo = {
         home: string;
         flashcards: string;
         learn: string;
+        match: string;
+        matchGames: string;
         test: string;
         results: string;
         attempts: string;

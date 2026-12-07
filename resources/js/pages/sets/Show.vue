@@ -7,6 +7,7 @@ import {
     GalleryHorizontal,
     GraduationCap,
     Pencil,
+    Puzzle,
     Star,
     Trash2,
 } from '@lucide/vue';
@@ -25,7 +26,15 @@ import {
     DialogTrigger,
 } from '@/components/ui/dialog';
 import { scorePercent } from '@/lib/study';
-import { destroy, edit, flashcards, learn, results, test } from '@/routes/sets';
+import {
+    destroy,
+    edit,
+    flashcards,
+    learn,
+    match,
+    results,
+    test,
+} from '@/routes/sets';
 import type { StudyCard, StudySet, TestAttempt } from '@/types';
 import { setCrumbs } from '@/lib/breadcrumbs';
 import { show as showCourse } from '@/routes/courses';
@@ -131,7 +140,7 @@ watch(
             </div>
         </div>
 
-        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <Link
                 :href="flashcards(studySet.id)"
                 class="flex items-center gap-4 rounded-xl border bg-card p-5 shadow-xs transition hover:border-primary/40 hover:shadow-md"
@@ -153,6 +162,18 @@ watch(
                     <p class="font-semibold">Learn</p>
                     <p class="text-sm text-muted-foreground">
                         Short rounds on what you know least.
+                    </p>
+                </div>
+            </Link>
+            <Link
+                :href="match(studySet.id)"
+                class="flex items-center gap-4 rounded-xl border bg-card p-5 shadow-xs transition hover:border-primary/40 hover:shadow-md"
+            >
+                <Puzzle class="size-8 text-primary" />
+                <div>
+                    <p class="font-semibold">Match</p>
+                    <p class="text-sm text-muted-foreground">
+                        Pair terms with definitions against the clock.
                     </p>
                 </div>
             </Link>

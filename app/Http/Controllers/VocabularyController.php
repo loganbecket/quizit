@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\MatchGameRequest;
 use App\Http\Requests\VocabularyRequest;
 use App\Http\Requests\VocabularyWordRequest;
 use App\Models\Course;
@@ -12,6 +13,7 @@ use App\Support\DeckItem;
 use App\Support\StudyDeck;
 use App\Support\StudyPages;
 use App\Support\TermKnowledge;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -121,6 +123,26 @@ class VocabularyController extends Controller
         Gate::authorize('view', $course);
 
         return $this->pages->learn(StudyDeck::forVocabulary($course));
+    }
+
+    /**
+     * Show the timed matching game.
+     */
+    public function match(Course $course): Response|RedirectResponse
+    {
+        Gate::authorize('view', $course);
+
+        return $this->pages->match(StudyDeck::forVocabulary($course));
+    }
+
+    /**
+     * Save a finished matching game.
+     */
+    public function storeMatch(MatchGameRequest $request, Course $course): JsonResponse
+    {
+        Gate::authorize('view', $course);
+
+        return $this->pages->storeMatch($request, StudyDeck::forVocabulary($course));
     }
 
     /**
