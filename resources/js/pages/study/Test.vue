@@ -279,6 +279,11 @@ function startTest(cards: DeckCard[], limit: number): void {
     window.scrollTo({ top: 0 });
 }
 
+// A retake of missed terms skips setup and uses the last test's settings.
+if (props.focus.length && testCards.value.length) {
+    startTest(testCards.value, testCards.value.length);
+}
+
 function setAnswer(question: Question, answer: string): void {
     if (!isSubmitted.value) {
         answers.value[question.key] = answer;
@@ -580,6 +585,23 @@ function isSkipped(question: Question): boolean {
         </div>
 
         <template v-else>
+            <div
+                v-if="focus.length"
+                class="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-muted/50 p-3 text-sm"
+            >
+                <span class="flex items-center gap-2">
+                    <ClipboardList class="size-4 text-primary" />
+                    This test covers the {{ testCards.length }}
+                    {{ testCards.length === 1 ? 'term' : 'terms' }} that you
+                    missed.
+                </span>
+                <Link
+                    :href="deck.urls.test"
+                    class="font-medium text-primary underline-offset-4 hover:underline"
+                >
+                    Test all {{ cards.length }} terms instead
+                </Link>
+            </div>
             <ol class="flex flex-col gap-4">
                 <li
                     v-for="block in blocks"
