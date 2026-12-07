@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, router, setLayoutProps } from '@inertiajs/vue3';
-import { ClipboardList } from '@lucide/vue';
+import { ClipboardList, Star } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -34,10 +34,22 @@ const props = defineProps<{
     focus: string[];
 }>();
 
-const testCards = computed(() =>
+// "?starred=1" opens the test on the starred terms only.
+const starredOnly = ref(
+    new URLSearchParams(window.location.search).get('starred') === '1',
+);
+const focusCards = computed(() =>
     props.focus.length
         ? props.cards.filter((card) => props.focus.includes(card.id))
         : props.cards,
+);
+const starredCount = computed(
+    () => focusCards.value.filter((card) => card.starred).length,
+);
+const testCards = computed(() =>
+    starredOnly.value && starredCount.value >= 2
+        ? focusCards.value.filter((card) => card.starred)
+        : focusCards.value,
 );
 
 setLayoutProps({
@@ -140,6 +152,13 @@ watch(
         );
     },
     { deep: true },
+);
+
+watch(
+    () => testCards.value.length,
+    (count) => {
+        questionLimit.value = count;
+    },
 );
 
 const plannedCounts = computed(() =>
@@ -415,6 +434,30 @@ function isSkipped(question: Question): boolean {
                 >
                     Test all {{ cards.length }} terms instead
                 </Link>
+            </div>
+
+            <div
+                v-if="starredCount"
+                class="flex flex-wrap items-center justify-between gap-3"
+            >
+                <Button
+                    type="button"
+                    :variant="
+                        starredOnly && starredCount >= 2 ? 'default' : 'outline'
+                    "
+                    :disabled="starredCount < 2"
+                    :aria-pressed="starredOnly"
+                    @click="starredOnly = !starredOnly"
+                >
+                    <Star />
+                    Only starred terms ({{ starredCount }})
+                </Button>
+                <span
+                    v-if="starredCount < 2"
+                    class="text-sm text-muted-foreground"
+                >
+                    Star at least two terms to test only those.
+                </span>
             </div>
 
             <fieldset class="grid gap-2">

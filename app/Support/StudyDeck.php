@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\Course;
 use App\Models\CourseTest;
+use App\Models\StarredTerm;
 use App\Models\StudySet;
 use App\Models\TestAttempt;
 use App\Models\User;
@@ -187,13 +188,15 @@ final class StudyDeck
     }
 
     /**
-     * Get the deck's terms for the frontend, each with how well the student knows it.
+     * Get the deck's terms for the frontend, each with how well the student knows it and
+     * whether they starred it.
      *
-     * @return list<array{id: string, term: string, definition: string, knowledge: array{score: float, level: string}}>
+     * @return list<array{id: string, term: string, definition: string, knowledge: array{score: float, level: string}, starred: bool}>
      */
     public function cards(User $user): array
     {
         $knowledge = TermKnowledge::forItems($user, $this->items);
+        $stars = StarredTerm::keysFor($user, $this->items);
 
         return array_values($this->items->map(fn (DeckItem $item): array => [
             ...$item->toArray(),
@@ -201,6 +204,7 @@ final class StudyDeck
                 'score' => $knowledge[$item->key]['score'],
                 'level' => $knowledge[$item->key]['level'],
             ],
+            'starred' => isset($stars[$item->key]),
         ])->all());
     }
 
