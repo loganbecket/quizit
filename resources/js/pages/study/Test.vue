@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
+import { xsrfToken } from '@/lib/http';
 import { knowledgeLevels } from '@/lib/knowledge';
 import { pickFocused } from '@/lib/study';
 import {
@@ -270,12 +271,6 @@ function isRight(question: Question): boolean {
         isCorrect(question, answers.value[question.key]) ||
         acceptedByGrader.value[question.key] === true
     );
-}
-
-function xsrfToken(): string {
-    const match = document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/);
-
-    return match ? decodeURIComponent(match[1]) : '';
 }
 
 /**

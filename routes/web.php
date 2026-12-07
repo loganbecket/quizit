@@ -4,6 +4,7 @@ use App\Http\Controllers\CourseController;
 use App\Http\Controllers\CourseTestController;
 use App\Http\Controllers\FeatureRequestController;
 use App\Http\Controllers\SetPlacementController;
+use App\Http\Controllers\StudyEventController;
 use App\Http\Controllers\StudySetController;
 use App\Http\Controllers\TestAttemptController;
 use App\Http\Controllers\UnitController;
@@ -61,6 +62,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('sets/{studySet}/results', [StudySetController::class, 'results'])->name('sets.results');
     Route::post('sets/{studySet}/test-attempts', [TestAttemptController::class, 'store'])->name('sets.test-attempts.store');
     Route::get('test-attempts/{testAttempt}', [TestAttemptController::class, 'show'])->name('test-attempts.show');
+    Route::post('study-events', [StudyEventController::class, 'store'])->name('study-events.store');
     Route::post('sets/{studySet}/written-answers/grade', [WrittenAnswerController::class, 'grade'])
         ->middleware('throttle:20,1')
         ->name('sets.written-answers.grade');
