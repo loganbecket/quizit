@@ -2,7 +2,9 @@
 import { Head } from '@inertiajs/vue3';
 import AppearanceTabs from '@/components/AppearanceTabs.vue';
 import Heading from '@/components/Heading.vue';
+import ThemePicker from '@/components/ThemePicker.vue';
 import { edit } from '@/routes/appearance';
+import type { ThemeOptions } from '@/types';
 
 defineOptions({
     layout: {
@@ -14,6 +16,10 @@ defineOptions({
         ],
     },
 });
+
+defineProps<{
+    themes: ThemeOptions;
+}>();
 </script>
 
 <template>
@@ -21,12 +27,23 @@ defineOptions({
 
     <h1 class="sr-only">Appearance settings</h1>
 
-    <div class="space-y-6">
-        <Heading
-            variant="small"
-            title="Appearance settings"
-            description="Update the appearance settings for your account"
-        />
-        <AppearanceTabs />
+    <div class="space-y-10">
+        <div class="space-y-6">
+            <Heading
+                variant="small"
+                title="Mode"
+                description="Choose light or dark, or follow your device"
+            />
+            <AppearanceTabs />
+        </div>
+
+        <div class="space-y-6">
+            <Heading
+                variant="small"
+                title="Theme"
+                description="Each theme colors buttons, highlights, and backgrounds in both light and dark mode"
+            />
+            <ThemePicker :themes="themes" />
+        </div>
     </div>
 </template>

@@ -20,6 +20,7 @@ declare module '@inertiajs/core' {
             name: string;
             auth: Auth;
             courses: { id: number; name: string }[];
+            theme: Record<string, string>;
             sidebarOpen: boolean;
             [key: string]: unknown;
         };
