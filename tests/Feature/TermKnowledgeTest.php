@@ -6,6 +6,7 @@ use App\Models\StudySet;
 use App\Models\User;
 use App\Models\VocabularyWord;
 use App\Support\DeckItem;
+use App\Support\StudyProgress;
 use App\Support\TermKnowledge;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -109,4 +110,39 @@ test('the vocabulary, set, and study pages show how well each term is known', fu
     $this->get(route('sets.flashcards', $studySet))->assertInertia(fn (Assert $page) => $page
         ->where('cards', fn ($cards) => collect($cards)->firstWhere('id', 'v'.$word->id)['knowledge']['level'] === 'learning'
             && collect($cards)->firstWhere('id', 'c'.$card->id)['knowledge']['score'] === 0.5));
+});
+
+test('setting a level by hand starts the term over there, and later answers still count', function () {
+    $setTo = fn (string $level) => new StudyEvent(['source' => 'manual', 'level' => $level, 'correct' => in_array($level, ['familiar', 'known'], true)]);
+    $answer = fn (bool $correct) => new StudyEvent(['source' => 'test', 'question_kind' => 'written', 'correct' => $correct]);
+    $misses = [$answer(false), $answer(false), $answer(false)];
+
+    foreach (['new', 'learning', 'familiar', 'known'] as $level) {
+        expect(TermKnowledge::fromEvents([...$misses, $setTo($level)])['level'])->toBe($level);
+    }
+
+    expect(TermKnowledge::fromEvents([$setTo('known'), $answer(false)])['level'])->toBe('familiar')
+        ->and(TermKnowledge::fromEvents([$setTo('learning'), $answer(true), $answer(true)])['level'])->toBe('familiar');
+});
+
+test('a student can set the level of their own terms, but not of others', function () {
+    $user = User::factory()->create();
+    $studySet = StudySet::factory()->for($user)->create();
+    $card = $studySet->cards()->create(['term' => 'Apollo', 'definition' => 'Sun god', 'position' => 1]);
+    StudyEvent::record($user, DeckItem::fromCard($card), 'flashcards', null, false);
+
+    $this->actingAs($user)
+        ->postJson(route('study-events.level'), ['item' => 'c'.$card->id, 'level' => 'known'])
+        ->assertOk()
+        ->assertJsonPath('knowledge.level', 'known');
+
+    $this->get(route('sets.show', $studySet))->assertInertia(fn (Assert $page) => $page->where('cards.0.level', 'known'));
+    expect(StudyProgress::studyHours($user))->toHaveCount(1);
+
+    $this->postJson(route('study-events.level'), ['item' => 'c'.$card->id, 'level' => 'mastered'])
+        ->assertJsonValidationErrors('level');
+
+    $this->actingAs(User::factory()->create())
+        ->postJson(route('study-events.level'), ['item' => 'c'.$card->id, 'level' => 'new'])
+        ->assertNotFound();
 });

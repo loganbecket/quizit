@@ -66,6 +66,9 @@ setLayoutProps({
 const starred = ref<Record<number, boolean>>(
     Object.fromEntries(props.words.map((word) => [word.id, word.starred])),
 );
+const levels = ref<Record<number, KnowledgeLevel>>(
+    Object.fromEntries(props.words.map((word) => [word.id, word.level])),
+);
 
 // The study pages take the words as "?items=v1,v2".
 const itemsQuery = computed(() => ({
@@ -203,7 +206,10 @@ function saveTest(): void {
                 >
                     <span class="flex flex-col items-start gap-1">
                         <span class="font-medium">{{ word.term }}</span>
-                        <KnowledgeBadge :level="word.level" />
+                        <KnowledgeBadge
+                            v-model:level="levels[word.id]"
+                            :item="`v${word.id}`"
+                        />
                     </span>
                     <span class="text-muted-foreground max-md:col-start-1">
                         {{ word.definition }}

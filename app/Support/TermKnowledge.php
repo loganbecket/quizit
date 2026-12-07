@@ -45,6 +45,19 @@ final class TermKnowledge
     /** Below this score, a term is still being learned. */
     public const LEARNING_SCORE = 0.55;
 
+    public const LEVELS = ['new', 'learning', 'familiar', 'known'];
+
+    /**
+     * Where a term starts when the student sets its level by hand, as [right, all]. Each
+     * one lands in the middle of its level: one typed miss takes "known" to "familiar".
+     */
+    public const MANUAL_START = [
+        'new' => [0.0, 0.0],
+        'learning' => [0.0, 1.0],
+        'familiar' => [1.0, 1.0],
+        'known' => [3.0, 3.0],
+    ];
+
     public static function weight(string $source, ?string $questionKind, bool $correct): float
     {
         if ($source === 'flashcards') {
@@ -66,6 +79,14 @@ final class TermKnowledge
         $all = 0.0;
 
         foreach ($events as $event) {
+            // Setting a level by hand starts the term over at that level. Later answers
+            // still move it, so a miss on a test still counts against a term set to known.
+            if ($event->source === 'manual') {
+                [$right, $all] = self::MANUAL_START[$event->level] ?? [0.0, 0.0];
+
+                continue;
+            }
+
             $weight = self::weight($event->source, $event->question_kind, $event->correct);
             $right = $right * self::DECAY + ($event->correct ? $weight : 0.0);
             $all = $all * self::DECAY + $weight;

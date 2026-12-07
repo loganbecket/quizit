@@ -35,7 +35,7 @@ import {
     results,
     test,
 } from '@/routes/sets';
-import type { StudyCard, StudySet, TestAttempt } from '@/types';
+import type { KnowledgeLevel, StudyCard, StudySet, TestAttempt } from '@/types';
 import { setCrumbs } from '@/lib/breadcrumbs';
 import { show as showCourse } from '@/routes/courses';
 
@@ -53,6 +53,8 @@ setLayoutProps({
 
 // Stars change on this page without a reload, so they live here, by deck key.
 const starred = ref<Record<string, boolean>>({});
+// Levels can be set by hand on this page, so they live here too, by deck key.
+const levels = ref<Record<string, KnowledgeLevel>>({});
 const starredCount = computed(
     () => Object.values(starred.value).filter(Boolean).length,
 );
@@ -64,6 +66,13 @@ watch(
         starred.value = Object.fromEntries([
             ...props.cards.map((card) => [`c${card.id}`, !!card.starred]),
             ...props.vocabulary.map((word) => [`v${word.id}`, !!word.starred]),
+        ]);
+        levels.value = Object.fromEntries([
+            ...props.cards.map((card) => [`c${card.id}`, card.level ?? 'new']),
+            ...props.vocabulary.map((word) => [
+                `v${word.id}`,
+                word.level ?? 'new',
+            ]),
         ]);
     },
     { immediate: true },
@@ -240,7 +249,10 @@ watch(
                 >
                     <span class="flex flex-col items-start gap-1">
                         <span class="font-medium">{{ card.term }}</span>
-                        <KnowledgeBadge v-if="card.level" :level="card.level" />
+                        <KnowledgeBadge
+                            v-model:level="levels[`c${card.id}`]"
+                            :item="`c${card.id}`"
+                        />
                     </span>
                     <span class="text-muted-foreground max-md:col-start-1">{{
                         card.definition
@@ -274,7 +286,10 @@ watch(
                 >
                     <span class="flex flex-col items-start gap-1">
                         <span class="font-medium">{{ word.term }}</span>
-                        <KnowledgeBadge v-if="word.level" :level="word.level" />
+                        <KnowledgeBadge
+                            v-model:level="levels[`v${word.id}`]"
+                            :item="`v${word.id}`"
+                        />
                     </span>
                     <span class="text-muted-foreground max-md:col-start-1">{{
                         word.definition

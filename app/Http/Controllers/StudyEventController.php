@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\StudyEventRequest;
+use App\Http\Requests\TermLevelRequest;
 use App\Models\StudyEvent;
 use App\Support\DeckItem;
 use App\Support\TermKnowledge;
@@ -38,5 +39,30 @@ class StudyEventController extends Controller
             ->map(fn (array $entry): array => ['score' => $entry['score'], 'level' => $entry['level']]);
 
         return response()->json(['knowledge' => $knowledge]);
+    }
+
+    /**
+     * Set how well the student knows a term by hand, such as to undo a mistaken
+     * "still learning". The term starts over at that level, and later answers still move it.
+     */
+    public function level(TermLevelRequest $request): JsonResponse
+    {
+        $user = $request->user();
+        $item = DeckItem::findForUser($user, $request->string('item')->toString());
+        abort_if($item === null, 404);
+        $level = $request->string('level')->toString();
+
+        StudyEvent::create([
+            'user_id' => $user->id,
+            'card_id' => $item->cardId,
+            'vocabulary_word_id' => $item->vocabularyWordId,
+            'source' => 'manual',
+            'correct' => in_array($level, ['familiar', 'known'], true),
+            'level' => $level,
+        ]);
+
+        $knowledge = TermKnowledge::forItems($user, [$item])[$item->key];
+
+        return response()->json(['knowledge' => ['score' => $knowledge['score'], 'level' => $knowledge['level']]]);
     }
 }
