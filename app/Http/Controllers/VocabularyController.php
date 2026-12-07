@@ -22,6 +22,9 @@ use Inertia\Response;
 
 class VocabularyController extends Controller
 {
+    /** How many of the newest words the "Last 15" page shows. */
+    public const RECENT_COUNT = 15;
+
     public function __construct(private StudyPages $pages) {}
 
     /**
@@ -52,6 +55,33 @@ class VocabularyController extends Controller
             ]),
             'testCount' => $course->testAttempts()->count(),
             'lastScore' => StudyPages::formatAttempt($course->testAttempts()->first()),
+        ]);
+    }
+
+    /**
+     * Show the newest words in a course's vocabulary, with ways to study just those.
+     */
+    public function recent(Request $request, Course $course): Response
+    {
+        Gate::authorize('view', $course);
+
+        $words = $course->vocabularyWords()->reorder()->latest()->latest('id')->limit(self::RECENT_COUNT)->get();
+        $items = $words->map(DeckItem::fromWord(...));
+        $knowledge = TermKnowledge::forItems($request->user(), $items);
+        $stars = StarredTerm::keysFor($request->user(), $items);
+
+        return Inertia::render('courses/RecentVocabulary', [
+            'course' => ['id' => $course->id, 'name' => $course->name],
+            'recentCount' => self::RECENT_COUNT,
+            'words' => $words->map(fn (VocabularyWord $word): array => [
+                'id' => $word->id,
+                'term' => $word->term,
+                'definition' => $word->definition,
+                'date' => $word->date?->toDateString(),
+                'memo' => $word->memo,
+                'level' => $knowledge['v'.$word->id]['level'],
+                'starred' => isset($stars['v'.$word->id]),
+            ]),
         ]);
     }
 

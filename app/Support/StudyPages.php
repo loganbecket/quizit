@@ -12,6 +12,7 @@ use App\Models\TestAttempt;
 use App\Models\TestAttemptAnswer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Inertia\Inertia;
@@ -36,6 +37,7 @@ class StudyPages
         return Inertia::render('study/Flashcards', [
             'deck' => $deck->info(),
             'cards' => $deck->cards(request()->user()),
+            'focus' => $this->focus($deck),
         ]);
     }
 
@@ -54,6 +56,7 @@ class StudyPages
         return Inertia::render('study/Learn', [
             'deck' => $deck->info(),
             'cards' => $deck->cards(request()->user()),
+            'focus' => $this->focus($deck),
         ]);
     }
 
@@ -68,11 +71,16 @@ class StudyPages
             return redirect($deck->urls['home']);
         }
 
+        $focus = $this->focus($deck);
+
+        // A game on some of the deck's terms, such as the newest words, keeps no best time,
+        // so that it never competes with games on the whole deck.
         return Inertia::render('study/Match', [
             'deck' => $deck->info(),
             'cards' => $deck->cards(request()->user()),
-            'pairCount' => MatchGame::pairCountFor($deck),
-            'bestMilliseconds' => MatchGame::bestFor(request()->user(), $deck),
+            'focus' => $focus,
+            'pairCount' => $focus->count() >= 2 ? min(MatchGame::MAX_PAIRS, $focus->count()) : MatchGame::pairCountFor($deck),
+            'bestMilliseconds' => $focus->count() >= 2 ? null : MatchGame::bestFor(request()->user(), $deck),
             'penaltyMilliseconds' => MatchGame::PENALTY_MILLISECONDS,
         ]);
     }
@@ -118,16 +126,25 @@ class StudyPages
             return redirect($deck->urls['home']);
         }
 
-        $focus = collect(explode(',', (string) request()->query('items', '')))
-            ->filter(fn (string $key): bool => $deck->find($key) !== null)
-            ->unique()
-            ->values();
-
         return Inertia::render('study/Test', [
             'deck' => $deck->info(),
             'cards' => $deck->cards(request()->user()),
-            'focus' => $focus,
+            'focus' => $this->focus($deck),
         ]);
+    }
+
+    /**
+     * Get the terms that `?items=c1,v2` picks from the deck, such as the newest words or
+     * the ones missed last time. Keys that are not in the deck are dropped.
+     *
+     * @return Collection<int, string>
+     */
+    private function focus(StudyDeck $deck): Collection
+    {
+        return collect(explode(',', (string) request()->query('items', '')))
+            ->filter(fn (string $key): bool => $deck->find($key) !== null)
+            ->unique()
+            ->values();
     }
 
     /**

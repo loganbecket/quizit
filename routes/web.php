@@ -34,6 +34,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::delete('vocabulary/{vocabularyWord}', [VocabularyController::class, 'destroy'])->name('vocabulary.destroy');
     Route::get('courses/{course}/vocabulary/flashcards', [VocabularyController::class, 'flashcards'])->name('vocabulary.flashcards');
     Route::get('courses/{course}/vocabulary/learn', [VocabularyController::class, 'learn'])->name('vocabulary.learn');
+    Route::get('courses/{course}/vocabulary/recent', [VocabularyController::class, 'recent'])->name('vocabulary.recent');
     Route::get('courses/{course}/vocabulary/match', [VocabularyController::class, 'match'])->name('vocabulary.match');
     Route::post('courses/{course}/vocabulary/match-games', [VocabularyController::class, 'storeMatch'])->name('vocabulary.match-games.store');
     Route::get('courses/{course}/vocabulary/test', [VocabularyController::class, 'test'])->name('vocabulary.test');

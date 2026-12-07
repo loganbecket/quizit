@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { Head, Link, router, setLayoutProps, useForm } from "@inertiajs/vue3";
+import { Head, Link, router, setLayoutProps, useForm } from '@inertiajs/vue3';
 import {
     ChartLine,
+    History,
     Check,
     ClipboardCheck,
     FileInput,
@@ -15,14 +16,14 @@ import {
     Star,
     Trash2,
     X,
-} from "@lucide/vue";
-import { computed, nextTick, ref, watch } from "vue";
-import Heading from "@/components/Heading.vue";
-import InputError from "@/components/InputError.vue";
-import KnowledgeBadge from "@/components/KnowledgeBadge.vue";
-import StarButton from "@/components/StarButton.vue";
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
+} from '@lucide/vue';
+import { computed, nextTick, ref, watch } from 'vue';
+import Heading from '@/components/Heading.vue';
+import InputError from '@/components/InputError.vue';
+import KnowledgeBadge from '@/components/KnowledgeBadge.vue';
+import StarButton from '@/components/StarButton.vue';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
     Dialog,
     DialogClose,
@@ -31,7 +32,7 @@ import {
     DialogFooter,
     DialogHeader,
     DialogTitle,
-} from "@/components/ui/dialog";
+} from '@/components/ui/dialog';
 import {
     DropdownMenu,
     DropdownMenuCheckboxItem,
@@ -39,27 +40,28 @@ import {
     DropdownMenuItem,
     DropdownMenuSeparator,
     DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { Input } from "@/components/ui/input";
-import { Spinner } from "@/components/ui/spinner";
-import { Label } from "@/components/ui/label";
-import { libraryCrumb } from "@/lib/breadcrumbs";
-import { knowledgeLevels } from "@/lib/knowledge";
-import { detectSeparators, parseCards, scorePercent } from "@/lib/study";
-import { store as storeTest } from "@/routes/course-tests";
-import { show as showCourse } from "@/routes/courses";
+} from '@/components/ui/dropdown-menu';
+import { Input } from '@/components/ui/input';
+import { Spinner } from '@/components/ui/spinner';
+import { Label } from '@/components/ui/label';
+import { libraryCrumb } from '@/lib/breadcrumbs';
+import { knowledgeLevels } from '@/lib/knowledge';
+import { detectSeparators, parseCards, scorePercent } from '@/lib/study';
+import { store as storeTest } from '@/routes/course-tests';
+import { show as showCourse } from '@/routes/courses';
 import {
     destroy,
     flashcards,
     index,
     learn,
     match,
+    recent,
     results,
     store,
     test,
     update,
-} from "@/routes/vocabulary";
-import type { NamedRef, TestAttempt, VocabularyWord } from "@/types";
+} from '@/routes/vocabulary';
+import type { NamedRef, TestAttempt, VocabularyWord } from '@/types';
 
 const props = defineProps<{
     course: NamedRef;
@@ -73,24 +75,24 @@ setLayoutProps({
     breadcrumbs: [
         libraryCrumb,
         { title: props.course.name, href: showCourse(props.course.id) },
-        { title: "Vocabulary", href: index(props.course.id) },
+        { title: 'Vocabulary', href: index(props.course.id) },
     ],
 });
 
 const selectBase =
-    "border-input dark:bg-input/30 h-9 rounded-md border bg-transparent px-3 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-sm";
+    'border-input dark:bg-input/30 h-9 rounded-md border bg-transparent px-3 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-sm';
 const selectClass = `${selectBase} w-full`;
 const textareaClass =
-    "placeholder:text-muted-foreground dark:bg-input/30 border-input w-full min-w-0 rounded-md border bg-transparent px-3 py-2 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] md:text-sm";
+    'placeholder:text-muted-foreground dark:bg-input/30 border-input w-full min-w-0 rounded-md border bg-transparent px-3 py-2 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] md:text-sm';
 
 // Adding words: typed in rows, or many pasted at once. The unit, date, and memo
 // apply to every word added together.
-const mode = ref<"one" | "import">("one");
+const mode = ref<'one' | 'import'>('one');
 const addForm = useForm({
     unit_id: null as number | null,
-    date: "",
-    memo: "",
-    text: "",
+    date: '',
+    memo: '',
+    text: '',
 });
 
 type NewWordRow = { key: number; term: string; definition: string };
@@ -98,8 +100,8 @@ type NewWordRow = { key: number; term: string; definition: string };
 let nextRowKey = 1;
 const newRow = (): NewWordRow => ({
     key: nextRowKey++,
-    term: "",
-    definition: "",
+    term: '',
+    definition: '',
 });
 const rows = ref<NewWordRow[]>([newRow()]);
 // Rows left blank are skipped, so an extra row never blocks adding the rest.
@@ -143,7 +145,7 @@ const firstAddError = computed(() => {
 
 function addWords(): void {
     const words =
-        mode.value === "one"
+        mode.value === 'one'
             ? filledRows.value.map((row) => ({
                   term: row.term,
                   definition: row.definition,
@@ -160,7 +162,7 @@ function addWords(): void {
         .submit(store(props.course.id), {
             preserveScroll: true,
             onSuccess: () => {
-                addForm.reset("memo", "text");
+                addForm.reset('memo', 'text');
                 rows.value = [newRow()];
                 void nextTick(() =>
                     document
@@ -172,20 +174,20 @@ function addWords(): void {
 }
 
 // The list: search, filter by unit and memo, and edit in place.
-const search = ref("");
-const unitFilter = ref<string>("all");
-const levelFilter = ref<string>("all");
+const search = ref('');
+const unitFilter = ref<string>('all');
+const levelFilter = ref<string>('all');
 
 // The memo filter holds the memos to show. An empty string stands for words without a memo.
 const memoFilter = ref<string[]>([]);
-const NO_MEMO = "";
+const NO_MEMO = '';
 
 const memoOptions = computed(() =>
     [
         ...new Set(
             props.words
-                .map((word) => word.memo?.trim() ?? "")
-                .filter((memo) => memo !== ""),
+                .map((word) => word.memo?.trim() ?? '')
+                .filter((memo) => memo !== ''),
         ),
     ].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })),
 );
@@ -195,12 +197,12 @@ const hasWordsWithoutMemo = computed(() =>
 
 const memoFilterLabel = computed(() => {
     if (memoFilter.value.length === 0) {
-        return "All memos";
+        return 'All memos';
     }
 
     if (memoFilter.value.length === 1) {
         return memoFilter.value[0] === NO_MEMO
-            ? "No memo"
+            ? 'No memo'
             : memoFilter.value[0];
     }
 
@@ -232,15 +234,15 @@ const starredCount = computed(
 );
 
 const unitName = (id: number | null) =>
-    props.units.find((unit) => unit.id === id)?.name ?? "No unit";
+    props.units.find((unit) => unit.id === id)?.name ?? 'No unit';
 
 const filteredWords = computed(() => {
     const query = search.value.trim().toLowerCase();
 
     return props.words.filter((word) => {
         const inUnit =
-            unitFilter.value === "all" ||
-            (unitFilter.value === "none"
+            unitFilter.value === 'all' ||
+            (unitFilter.value === 'none'
                 ? word.unit_id === null
                 : word.unit_id === Number(unitFilter.value));
 
@@ -252,28 +254,28 @@ const filteredWords = computed(() => {
             inUnit &&
             inMemo &&
             (!starredOnly.value || starred.value[word.id]) &&
-            (levelFilter.value === "all" || word.level === levelFilter.value) &&
-            (query === "" ||
+            (levelFilter.value === 'all' || word.level === levelFilter.value) &&
+            (query === '' ||
                 word.term.toLowerCase().includes(query) ||
                 word.definition.toLowerCase().includes(query) ||
-                (word.memo ?? "").toLowerCase().includes(query))
+                (word.memo ?? '').toLowerCase().includes(query))
         );
     });
 });
 
 const editingId = ref<number | null>(null);
 const editForm = useForm({
-    term: "",
-    definition: "",
-    date: "",
-    memo: "",
+    term: '',
+    definition: '',
+    date: '',
+    memo: '',
     unit_id: null as number | null,
 });
 
 const dateFormat = new Intl.DateTimeFormat(undefined, {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
 });
 
 function formatDate(date: string): string {
@@ -285,8 +287,8 @@ async function startEdit(word: VocabularyWord): Promise<void> {
     editingId.value = word.id;
     editForm.term = word.term;
     editForm.definition = word.definition;
-    editForm.date = word.date ?? "";
-    editForm.memo = word.memo ?? "";
+    editForm.date = word.date ?? '';
+    editForm.memo = word.memo ?? '';
     editForm.unit_id = word.unit_id;
     editForm.clearErrors();
     await nextTick();
@@ -316,7 +318,7 @@ function toggleWord(word: VocabularyWord): void {
 }
 
 // The box above the list checks or clears every word that the filters show.
-const shownChosenState = computed<boolean | "indeterminate">(() => {
+const shownChosenState = computed<boolean | 'indeterminate'>(() => {
     const chosen = filteredWords.value.filter((word) =>
         chosenIds.value.includes(word.id),
     ).length;
@@ -325,7 +327,7 @@ const shownChosenState = computed<boolean | "indeterminate">(() => {
         return false;
     }
 
-    return chosen === filteredWords.value.length ? true : "indeterminate";
+    return chosen === filteredWords.value.length ? true : 'indeterminate';
 });
 
 function toggleShown(): void {
@@ -338,7 +340,7 @@ function toggleShown(): void {
 }
 
 const testDialogOpen = ref(false);
-const testForm = useForm({ name: "" });
+const testForm = useForm({ name: '' });
 
 function openTestDialog(): void {
     testForm.reset();
@@ -486,13 +488,31 @@ function confirmDelete(): void {
                     <p class="text-sm text-muted-foreground">
                         <template v-if="lastScore">
                             {{ testCount }}
-                            {{ testCount === 1 ? "test" : "tests" }}, last score
+                            {{ testCount === 1 ? 'test' : 'tests' }}, last score
                             {{ scorePercent(lastScore) }}%.
                         </template>
                         <template v-else>No tests taken yet.</template>
                     </p>
                 </div>
             </Link>
+            <component
+                :is="words.length ? Link : 'div'"
+                :href="words.length ? recent(course.id).url : undefined"
+                class="flex items-center gap-4 rounded-xl border bg-card p-5 shadow-xs transition"
+                :class="
+                    words.length
+                        ? 'hover:border-primary/40 hover:shadow-md'
+                        : 'opacity-50'
+                "
+            >
+                <History class="size-8 text-primary" />
+                <div>
+                    <p class="font-semibold">Last 15</p>
+                    <p class="text-sm text-muted-foreground">
+                        Study the 15 newest words.
+                    </p>
+                </div>
+            </component>
         </div>
 
         <form
@@ -612,6 +632,8 @@ function confirmDelete(): void {
                     variant="outline"
                     size="sm"
                     class="justify-self-start"
+                    aria-label="Add another word"
+                    title="Add another word"
                     @click="addRow"
                 >
                     <Plus />
@@ -632,7 +654,7 @@ function confirmDelete(): void {
                 />
                 <p class="text-sm text-muted-foreground">
                     {{ imported.length }}
-                    {{ imported.length === 1 ? "word" : "words" }} found.
+                    {{ imported.length === 1 ? 'word' : 'words' }} found.
                 </p>
             </div>
 
@@ -648,11 +670,11 @@ function confirmDelete(): void {
                 >
                     <Plus />
                     {{
-                        mode === "one"
+                        mode === 'one'
                             ? filledRows.length > 1
                                 ? `Add ${filledRows.length} words`
-                                : "Add word"
-                            : `Add ${imported.length} ${imported.length === 1 ? "word" : "words"}`
+                                : 'Add word'
+                            : `Add ${imported.length} ${imported.length === 1 ? 'word' : 'words'}`
                     }}
                 </Button>
             </div>
@@ -896,7 +918,7 @@ function confirmDelete(): void {
                                 {{ unitName(word.unit_id) }}
                                 <template v-if="word.sets_count">
                                     · in {{ word.sets_count }}
-                                    {{ word.sets_count === 1 ? "set" : "sets" }}
+                                    {{ word.sets_count === 1 ? 'set' : 'sets' }}
                                 </template>
                             </span>
                         </span>
@@ -942,7 +964,7 @@ function confirmDelete(): void {
             <p class="text-sm">
                 <span class="font-semibold">
                     {{ chosenWords.length }}
-                    {{ chosenWords.length === 1 ? "word" : "words" }} checked
+                    {{ chosenWords.length === 1 ? 'word' : 'words' }} checked
                 </span>
                 <span
                     v-if="chosenWords.length < 2"
@@ -1017,7 +1039,7 @@ function confirmDelete(): void {
                             It is also removed from
                             {{ wordToDelete.sets_count }}
                             {{
-                                wordToDelete.sets_count === 1 ? "set" : "sets"
+                                wordToDelete.sets_count === 1 ? 'set' : 'sets'
                             }}.
                         </template>
                         Past test scores stay.
