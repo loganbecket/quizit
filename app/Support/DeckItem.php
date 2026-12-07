@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\Card;
+use App\Models\User;
 use App\Models\VocabularyWord;
 
 /**
@@ -27,6 +28,20 @@ final readonly class DeckItem
     public static function fromWord(VocabularyWord $word): self
     {
         return new self('v'.$word->id, $word->term, $word->definition, vocabularyWordId: $word->id);
+    }
+
+    /**
+     * Find a term by its key, such as "c12", among the user's own sets and courses.
+     */
+    public static function findForUser(User $user, string $key): ?self
+    {
+        $id = (int) substr($key, 1);
+
+        return match ($key[0] ?? '') {
+            'c' => ($card = Card::query()->whereKey($id)->whereRelation('studySet', 'user_id', $user->id)->first()) ? self::fromCard($card) : null,
+            'v' => ($word = VocabularyWord::query()->whereKey($id)->whereRelation('course', 'user_id', $user->id)->first()) ? self::fromWord($word) : null,
+            default => null,
+        };
     }
 
     /**

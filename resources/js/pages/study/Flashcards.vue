@@ -1,11 +1,20 @@
 <script setup lang="ts">
 import { Head, Link, setLayoutProps } from '@inertiajs/vue3';
-import { ArrowLeft, ArrowRight, Repeat, RotateCcw, Shuffle } from '@lucide/vue';
+import {
+    ArrowLeft,
+    ArrowRight,
+    Check,
+    Repeat,
+    RotateCcw,
+    Shuffle,
+    X,
+} from '@lucide/vue';
 import { useEventListener } from '@vueuse/core';
 import { computed, ref } from 'vue';
 import { Button } from '@/components/ui/button';
 import { shuffle } from '@/lib/study';
 import { deckCrumbs } from '@/lib/breadcrumbs';
+import { recordStudyEvents } from '@/lib/studyEvents';
 import type { DeckCard, DeckInfo } from '@/types';
 
 const props = defineProps<{
@@ -20,13 +29,26 @@ setLayoutProps({
     }),
 });
 
+type Pile = 'known' | 'learning';
+
 const deck = ref<DeckCard[]>([...props.cards]);
+// Where the student sorted each card in this round, by card id.
+const piles = ref<Record<string, Pile>>({});
 const position = ref(0);
 const isFlipped = ref(false);
 const isShuffled = ref(false);
 const showDefinitionFirst = ref(false);
 
 const currentCard = computed(() => deck.value[position.value]);
+const knownCount = computed(
+    () => deck.value.filter((card) => piles.value[card.id] === 'known').length,
+);
+const learningCards = computed(() =>
+    deck.value.filter((card) => piles.value[card.id] === 'learning'),
+);
+const unsortedCount = computed(
+    () => deck.value.length - knownCount.value - learningCards.value.length,
+);
 const isFinished = computed(() => position.value >= deck.value.length);
 const frontText = computed(() =>
     showDefinitionFirst.value
@@ -54,9 +76,36 @@ function goTo(newPosition: number): void {
     position.value = newPosition;
 }
 
-function restart(): void {
-    deck.value = isShuffled.value ? shuffle(props.cards) : [...props.cards];
+/**
+ * Put the current card in a pile and move on. Each sort also counts, lightly, toward
+ * how well the student knows the term: a test miss still outweighs "know it".
+ */
+function sort(pile: Pile): void {
+    const card = currentCard.value;
+
+    if (!card) {
+        return;
+    }
+
+    piles.value[card.id] = pile;
+    void recordStudyEvents([
+        { item: card.id, source: 'flashcards', correct: pile === 'known' },
+    ]);
+    goTo(position.value + 1);
+}
+
+function startRound(cards: readonly DeckCard[]): void {
+    deck.value = isShuffled.value ? shuffle(cards) : [...cards];
+    piles.value = {};
     goTo(0);
+}
+
+function restart(): void {
+    startRound(props.cards);
+}
+
+function studyLearning(): void {
+    startRound(learningCards.value);
 }
 
 function toggleShuffle(): void {
@@ -87,6 +136,10 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
         goTo(position.value + 1);
     } else if (event.key === 'ArrowLeft') {
         goTo(position.value - 1);
+    } else if (event.key === '1') {
+        sort('learning');
+    } else if (event.key === '2') {
+        sort('known');
     }
 });
 </script>
@@ -135,8 +188,25 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
             <p class="text-2xl font-semibold">
                 You went through all {{ deck.length }} cards.
             </p>
+            <p
+                v-if="knownCount + learningCards.length > 0"
+                class="text-muted-foreground"
+            >
+                You know {{ knownCount }}, and {{ learningCards.length }}
+                {{ learningCards.length === 1 ? 'is' : 'are' }} still being
+                learned<template v-if="unsortedCount > 0">
+                    ({{ unsortedCount }} not sorted)</template
+                >.
+            </p>
             <div class="flex flex-wrap justify-center gap-2">
-                <Button @click="restart">
+                <Button v-if="learningCards.length" @click="studyLearning">
+                    <Repeat />
+                    Study the {{ learningCards.length }} still learning
+                </Button>
+                <Button
+                    :variant="learningCards.length ? 'outline' : 'default'"
+                    @click="restart"
+                >
                     <RotateCcw />
                     Go again
                 </Button>
@@ -212,9 +282,35 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
             </Button>
         </div>
 
+        <div v-if="!isFinished" class="grid grid-cols-2 gap-3">
+            <Button
+                variant="outline"
+                size="lg"
+                class="border-red-500/40 text-red-700 hover:bg-red-500/10 dark:text-red-400"
+                @click="sort('learning')"
+            >
+                <X />
+                Still learning
+                <span class="text-xs opacity-70">{{
+                    learningCards.length
+                }}</span>
+            </Button>
+            <Button
+                variant="outline"
+                size="lg"
+                class="border-green-600/40 text-green-700 hover:bg-green-600/10 dark:text-green-400"
+                @click="sort('known')"
+            >
+                <Check />
+                Know it
+                <span class="text-xs opacity-70">{{ knownCount }}</span>
+            </Button>
+        </div>
+
         <p class="text-center text-xs text-muted-foreground">
-            Click the card or press the space bar to flip it. Use the arrow keys
-            to move between cards.
+            Click the card or press the space bar to flip it. Press 1 for still
+            learning or 2 for know it. Use the arrow keys to move between cards
+            without sorting.
         </p>
     </div>
 </template>
