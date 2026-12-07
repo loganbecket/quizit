@@ -32,6 +32,8 @@ class CourseTestRequest extends FormRequest
             'selection.vocabulary_units' => ['array'],
             'selection.vocabulary_units.*' => ['integer', Rule::exists('units', 'id')->where('course_id', $courseId)],
             'selection.vocabulary_without_unit' => ['boolean'],
+            'selection.words' => ['array'],
+            'selection.words.*' => ['integer', Rule::exists('vocabulary_words', 'id')->where('course_id', $courseId)],
         ];
     }
 
@@ -60,7 +62,7 @@ class CourseTestRequest extends FormRequest
     /**
      * Get the validated selection with every key present.
      *
-     * @return array{all: bool, units: list<int>, sets: list<int>, vocabulary_units: list<int>, vocabulary_without_unit: bool}
+     * @return array{all: bool, units: list<int>, sets: list<int>, vocabulary_units: list<int>, vocabulary_without_unit: bool, words: list<int>}
      */
     public function selection(): array
     {

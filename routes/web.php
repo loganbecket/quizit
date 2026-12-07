@@ -60,6 +60,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('sets/{studySet}/test', [StudySetController::class, 'test'])->name('sets.test');
     Route::get('sets/{studySet}/results', [StudySetController::class, 'results'])->name('sets.results');
     Route::post('sets/{studySet}/test-attempts', [TestAttemptController::class, 'store'])->name('sets.test-attempts.store');
+    Route::get('test-attempts/{testAttempt}', [TestAttemptController::class, 'show'])->name('test-attempts.show');
     Route::post('sets/{studySet}/written-answers/grade', [WrittenAnswerController::class, 'grade'])
         ->middleware('throttle:20,1')
         ->name('sets.written-answers.grade');

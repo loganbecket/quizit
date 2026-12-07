@@ -38,7 +38,8 @@ class StudyPages
 
     /**
      * Show the practice test. A test needs at least two terms, so a smaller deck
-     * goes back to its home page with a message.
+     * goes back to its home page with a message. `?items=c1,v2` narrows the test to those
+     * terms, such as the ones missed last time; the rest still supply wrong answers.
      */
     public function test(StudyDeck $deck): Response|RedirectResponse
     {
@@ -48,9 +49,53 @@ class StudyPages
             return redirect($deck->urls['home']);
         }
 
+        $focus = collect(explode(',', (string) request()->query('items', '')))
+            ->filter(fn (string $key): bool => $deck->find($key) !== null)
+            ->unique()
+            ->values();
+
         return Inertia::render('study/Test', [
             'deck' => $deck->info(),
             'cards' => $deck->cards(),
+            'focus' => $focus,
+        ]);
+    }
+
+    /**
+     * Show a finished test, question by question, with what was missed first.
+     */
+    public function review(TestAttempt $testAttempt, StudyDeck $deck): Response
+    {
+        $answers = $testAttempt->answers()->orderByRaw('position is null, position')->orderBy('id')->get();
+
+        $questions = $answers->map(function (TestAttemptAnswer $answer, int $index) use ($deck): array {
+            $key = $answer->card_id !== null ? 'c'.$answer->card_id : ($answer->vocabulary_word_id !== null ? 'v'.$answer->vocabulary_word_id : null);
+            $side = $answer->answer_side;
+
+            return [
+                'id' => $answer->id,
+                'number' => $index + 1,
+                'kind' => $answer->question_kind,
+                'side' => $side,
+                'term' => $answer->term,
+                'definition' => $answer->definition,
+                'prompt' => $side === null ? null : ($side === 'term' ? $answer->definition : $answer->term),
+                'correct_answer' => $side === null ? null : ($side === 'term' ? $answer->term : $answer->definition),
+                'given_answer' => $answer->given_answer,
+                'shown_answer' => $answer->shown_answer,
+                'options' => $answer->options,
+                'correct' => $answer->correct,
+                'accepted_by_grader' => $answer->accepted_by_grader,
+                // The term can be retested only while it is still in the deck.
+                'item' => $key !== null && $deck->find($key) !== null ? $key : null,
+            ];
+        });
+
+        return Inertia::render('study/Review', [
+            'deck' => $deck->info(),
+            'attempt' => self::formatAttempt($testAttempt),
+            'questions' => $questions,
+            'detailed' => $answers->contains(fn (TestAttemptAnswer $answer): bool => $answer->answer_side !== null),
         ]);
     }
 
@@ -122,7 +167,8 @@ class StudyPages
     }
 
     /**
-     * Record a finished test: its score and the result of each question.
+     * Record a finished test: its score and the result of each question. The student goes
+     * straight to the review page, which leads with what they missed.
      */
     public function storeAttempt(TestAttemptRequest $request, StudyDeck $deck): RedirectResponse
     {
@@ -134,7 +180,7 @@ class StudyPages
             'An answer does not belong to this test.',
         );
 
-        DB::transaction(function () use ($request, $deck, $answers): void {
+        $testAttempt = DB::transaction(function () use ($request, $deck, $answers): TestAttempt {
             $testAttempt = $deck->testAttempts()->make([
                 'question_count' => $answers->count(),
                 'correct_count' => $answers->where('correct', true)->count(),
@@ -142,7 +188,7 @@ class StudyPages
             $testAttempt->user()->associate($request->user());
             $testAttempt->save();
 
-            $testAttempt->answers()->createMany($answers->map(function (array $answer) use ($deck): array {
+            $testAttempt->answers()->createMany($answers->map(function (array $answer, int $index) use ($deck): array {
                 /** @var DeckItem $item */
                 $item = $deck->find($answer['item']);
 
@@ -152,12 +198,20 @@ class StudyPages
                     'term' => $item->term,
                     'definition' => $item->definition,
                     'question_kind' => $answer['kind'],
+                    'position' => $index,
+                    'answer_side' => $answer['side'],
+                    'given_answer' => $answer['answer'],
+                    'shown_answer' => $answer['kind'] === 'true_false' ? $answer['shown'] : null,
+                    'options' => in_array($answer['kind'], ['multiple_choice', 'matching'], true) ? $answer['options'] : null,
                     'correct' => $answer['correct'],
+                    'accepted_by_grader' => $answer['kind'] === 'written' && $answer['accepted'],
                 ];
             })->all());
+
+            return $testAttempt;
         });
 
-        return back();
+        return to_route('test-attempts.show', $testAttempt);
     }
 
     /**
@@ -171,12 +225,12 @@ class StudyPages
             return response()->json(['graded' => false]);
         }
 
-        $answerSide = $request->validated('answer_side');
         $items = [];
 
         foreach ($request->validated('answers') as $index => $answer) {
             $item = $deck->find((string) $answer['item']);
             abort_if($item === null, 422, 'An answer does not belong to this test.');
+            $answerSide = $answer['side'] ?? $request->validated('answer_side');
 
             $items[] = [
                 'n' => $index + 1,

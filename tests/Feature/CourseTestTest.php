@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\CourseTestController;
 use App\Models\Card;
 use App\Models\Course;
 use App\Models\CourseTest;
@@ -8,6 +9,7 @@ use App\Models\TestAttempt;
 use App\Models\Unit;
 use App\Models\User;
 use App\Models\VocabularyWord;
+use App\Support\StudyDeck;
 use Inertia\Testing\AssertableInertia as Assert;
 
 /**
@@ -103,6 +105,36 @@ test('a word that is in a chosen set and chosen on its own appears once', functi
 
     expect(termKeys($test))->toBe(keysFor([$c['A']], [$c['w3']]))
         ->and(count(termKeys($test)))->toBe(3);
+});
+
+test('a test can cover words that were checked one by one', function () {
+    $c = examCourse();
+    $test = saveTest($c['course'], ['words' => [$c['w1']->id, $c['w4']->id]], 'Sheets 3 and 4');
+
+    expect(termKeys($test))->toBe(keysFor([], [$c['w1'], $c['w4']]))
+        ->and(CourseTestController::describe($test))->toBe(['2 chosen words']);
+
+    // Chosen words combine with the rest of a selection without repeats.
+    $mixed = saveTest($c['course'], ['vocabulary_units' => [$c['unit1']->id], 'words' => [$c['w1']->id, $c['w3']->id]]);
+    expect(termKeys($mixed))->toBe(keysFor([], [$c['w1'], $c['w2'], $c['w3']]));
+
+    // Deleting a chosen word drops it from the test.
+    $c['w4']->delete();
+    expect(StudyDeck::forCourseTest($test->refresh())->items->keys()->all())->toBe(['v'.$c['w1']->id])
+        ->and(CourseTestController::describe($test))->toBe(['1 chosen word']);
+});
+
+test('chosen words must come from the course and add up to two', function () {
+    $c = examCourse();
+    $this->actingAs($c['course']->user);
+
+    $this->post(route('course-tests.store', $c['course']), ['name' => 'One', 'selection' => ['words' => [$c['w1']->id]]])
+        ->assertSessionHasErrors('selection');
+
+    $this->post(route('course-tests.store', $c['course']), ['name' => 'Other', 'selection' => ['words' => [$c['w1']->id, VocabularyWord::factory()->create()->id]]])
+        ->assertSessionHasErrors('selection.words.1');
+
+    expect(CourseTest::count())->toBe(0);
 });
 
 test('a test needs at least two terms and only this course\'s content', function () {

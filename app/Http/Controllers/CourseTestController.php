@@ -41,6 +41,7 @@ class CourseTestController extends Controller
                     'sets' => [],
                     'vocabulary_units' => [],
                     'vocabulary_without_unit' => false,
+                    'words' => [],
                 ],
             ],
         ]);
@@ -188,6 +189,12 @@ class CourseTestController extends Controller
 
         if ($selection['vocabulary_without_unit']) {
             $parts[] = __('Vocabulary without a unit');
+        }
+
+        $words = $course->vocabularyWords()->whereIn('id', $selection['words'])->count();
+
+        if ($words > 0) {
+            $parts[] = trans_choice(':count chosen word|:count chosen words', $words, ['count' => $words]);
         }
 
         return $parts;

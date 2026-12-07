@@ -94,6 +94,7 @@ export type CourseTestSelection = {
     sets: number[];
     vocabulary_units: number[];
     vocabulary_without_unit: boolean;
+    words: number[];
 };
 
 export type CourseTestSummary = {
@@ -142,4 +143,23 @@ export type CardToReview = {
     asked: number;
     missed: number;
     last_correct: boolean;
+};
+
+export type ReviewQuestion = {
+    id: number;
+    number: number;
+    kind: QuestionKindName;
+    // Null for tests taken before answers were saved.
+    side: 'term' | 'definition' | null;
+    term: string;
+    definition: string;
+    prompt: string | null;
+    correct_answer: string | null;
+    given_answer: string | null;
+    shown_answer: string | null;
+    options: string[] | null;
+    correct: boolean;
+    accepted_by_grader: boolean;
+    // The term's key while it is still in the deck, for retesting it.
+    item: string | null;
 };

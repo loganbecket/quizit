@@ -6,6 +6,7 @@ import {
     ClipboardCheck,
     FileInput,
     GalleryHorizontal,
+    ListFilter,
     Pencil,
     Plus,
     Search,
@@ -16,10 +17,28 @@ import { computed, nextTick, ref } from 'vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import {
+    DropdownMenu,
+    DropdownMenuCheckboxItem,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { libraryCrumb } from '@/lib/breadcrumbs';
 import { detectSeparators, parseCards, scorePercent } from '@/lib/study';
+import { store as storeTest } from '@/routes/course-tests';
 import { show as showCourse } from '@/routes/courses';
 import {
     destroy,
@@ -110,9 +129,46 @@ function addWords(): void {
         });
 }
 
-// The list: search, filter by unit, and edit in place.
+// The list: search, filter by unit and memo, and edit in place.
 const search = ref('');
 const unitFilter = ref<string>('all');
+
+// The memo filter holds the memos to show. An empty string stands for words without a memo.
+const memoFilter = ref<string[]>([]);
+const NO_MEMO = '';
+
+const memoOptions = computed(() =>
+    [
+        ...new Set(
+            props.words
+                .map((word) => word.memo?.trim() ?? '')
+                .filter((memo) => memo !== ''),
+        ),
+    ].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })),
+);
+const hasWordsWithoutMemo = computed(() =>
+    props.words.some((word) => !word.memo?.trim()),
+);
+
+const memoFilterLabel = computed(() => {
+    if (memoFilter.value.length === 0) {
+        return 'All memos';
+    }
+
+    if (memoFilter.value.length === 1) {
+        return memoFilter.value[0] === NO_MEMO
+            ? 'No memo'
+            : memoFilter.value[0];
+    }
+
+    return `${memoFilter.value.length} memos`;
+});
+
+function toggleMemo(memo: string): void {
+    memoFilter.value = memoFilter.value.includes(memo)
+        ? memoFilter.value.filter((item) => item !== memo)
+        : [...memoFilter.value, memo];
+}
 
 const unitName = (id: number | null) =>
     props.units.find((unit) => unit.id === id)?.name ?? 'No unit';
@@ -127,8 +183,13 @@ const filteredWords = computed(() => {
                 ? word.unit_id === null
                 : word.unit_id === Number(unitFilter.value));
 
+        const inMemo =
+            memoFilter.value.length === 0 ||
+            memoFilter.value.includes(word.memo?.trim() ?? NO_MEMO);
+
         return (
             inUnit &&
+            inMemo &&
             (query === '' ||
                 word.term.toLowerCase().includes(query) ||
                 word.definition.toLowerCase().includes(query) ||
@@ -178,6 +239,73 @@ function saveEdit(word: VocabularyWord): void {
         },
     });
 }
+
+// Words checked in the list, for a custom test. They stay checked when the filters change.
+const chosenIds = ref<number[]>([]);
+const chosenWords = computed(() =>
+    props.words.filter((word) => chosenIds.value.includes(word.id)),
+);
+
+function toggleWord(word: VocabularyWord): void {
+    chosenIds.value = chosenIds.value.includes(word.id)
+        ? chosenIds.value.filter((id) => id !== word.id)
+        : [...chosenIds.value, word.id];
+}
+
+// The box above the list checks or clears every word that the filters show.
+const shownChosenState = computed<boolean | 'indeterminate'>(() => {
+    const chosen = filteredWords.value.filter((word) =>
+        chosenIds.value.includes(word.id),
+    ).length;
+
+    if (chosen === 0) {
+        return false;
+    }
+
+    return chosen === filteredWords.value.length ? true : 'indeterminate';
+});
+
+function toggleShown(): void {
+    const shownIds = filteredWords.value.map((word) => word.id);
+
+    chosenIds.value =
+        shownChosenState.value === true
+            ? chosenIds.value.filter((id) => !shownIds.includes(id))
+            : [...new Set([...chosenIds.value, ...shownIds])];
+}
+
+const testDialogOpen = ref(false);
+const testForm = useForm({ name: '' });
+
+function openTestDialog(): void {
+    testForm.reset();
+    testForm.clearErrors();
+    testDialogOpen.value = true;
+}
+
+function createTest(): void {
+    testForm
+        .transform((data) => ({
+            name: data.name,
+            selection: {
+                all: false,
+                units: [],
+                sets: [],
+                vocabulary_units: [],
+                vocabulary_without_unit: false,
+                words: chosenWords.value.map((word) => word.id),
+            },
+        }))
+        .submit(storeTest(props.course.id), {
+            onSuccess: () => {
+                testDialogOpen.value = false;
+            },
+        });
+}
+
+const testErrors = computed(
+    () => testForm.errors as Record<string, string | undefined>,
+);
 
 function deleteWord(word: VocabularyWord): void {
     const inSets =
@@ -419,7 +547,68 @@ function deleteWord(word: VocabularyWord): void {
                         </option>
                         <option value="none">No unit</option>
                     </select>
+                    <DropdownMenu v-if="memoOptions.length">
+                        <DropdownMenuTrigger as-child>
+                            <Button
+                                variant="outline"
+                                class="w-44 justify-start font-normal"
+                                aria-label="Show words with these memos"
+                            >
+                                <ListFilter class="text-muted-foreground" />
+                                <span class="truncate">{{
+                                    memoFilterLabel
+                                }}</span>
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent
+                            align="end"
+                            class="max-h-80 w-64 overflow-y-auto"
+                        >
+                            <DropdownMenuCheckboxItem
+                                v-for="memo in memoOptions"
+                                :key="memo"
+                                :model-value="memoFilter.includes(memo)"
+                                @update:model-value="toggleMemo(memo)"
+                                @select.prevent
+                            >
+                                <span class="truncate">{{ memo }}</span>
+                            </DropdownMenuCheckboxItem>
+                            <DropdownMenuCheckboxItem
+                                v-if="hasWordsWithoutMemo"
+                                :model-value="memoFilter.includes(NO_MEMO)"
+                                @update:model-value="toggleMemo(NO_MEMO)"
+                                @select.prevent
+                            >
+                                No memo
+                            </DropdownMenuCheckboxItem>
+                            <template v-if="memoFilter.length">
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem @select="memoFilter = []">
+                                    <X />
+                                    Show all memos
+                                </DropdownMenuItem>
+                            </template>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
                 </div>
+            </div>
+
+            <div
+                v-if="filteredWords.length"
+                class="flex items-center justify-end gap-3 pr-[17px] text-right text-sm text-muted-foreground"
+            >
+                <span>
+                    Check words to build a test from them.
+                    <template v-if="filteredWords.length !== words.length">
+                        Showing {{ filteredWords.length }} of
+                        {{ words.length }}.
+                    </template>
+                </span>
+                <Checkbox
+                    :model-value="shownChosenState"
+                    aria-label="Check every word shown"
+                    @update:model-value="toggleShown"
+                />
             </div>
 
             <p
@@ -540,7 +729,7 @@ function deleteWord(word: VocabularyWord): void {
                                 </template>
                             </span>
                         </span>
-                        <div class="flex gap-1">
+                        <div class="flex items-center gap-1">
                             <Button
                                 variant="ghost"
                                 size="icon"
@@ -559,10 +748,83 @@ function deleteWord(word: VocabularyWord): void {
                             >
                                 <Trash2 />
                             </Button>
+                            <Checkbox
+                                class="ml-2"
+                                :model-value="chosenIds.includes(word.id)"
+                                :aria-label="`Choose ${word.term}`"
+                                @update:model-value="toggleWord(word)"
+                            />
                         </div>
                     </div>
                 </li>
             </ul>
         </section>
+
+        <div
+            v-if="chosenWords.length"
+            class="sticky bottom-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-background/95 p-4 shadow-md backdrop-blur"
+        >
+            <p class="text-sm">
+                <span class="font-semibold">
+                    {{ chosenWords.length }}
+                    {{ chosenWords.length === 1 ? 'word' : 'words' }} checked
+                </span>
+                <span
+                    v-if="chosenWords.length < 2"
+                    class="text-muted-foreground"
+                >
+                    · A test needs at least two.
+                </span>
+            </p>
+            <div class="flex gap-2">
+                <Button variant="ghost" @click="chosenIds = []">
+                    <X />
+                    Clear
+                </Button>
+                <Button
+                    :disabled="chosenWords.length < 2"
+                    @click="openTestDialog"
+                >
+                    <ClipboardCheck />
+                    Create test
+                </Button>
+            </div>
+        </div>
+
+        <Dialog v-model:open="testDialogOpen">
+            <DialogContent>
+                <form class="grid gap-4" @submit.prevent="createTest">
+                    <DialogHeader>
+                        <DialogTitle>Create a test</DialogTitle>
+                        <DialogDescription>
+                            The test covers the {{ chosenWords.length }} words
+                            that you checked. It appears with the course's other
+                            tests.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div class="grid gap-2">
+                        <Label for="custom-test-name">Test name</Label>
+                        <Input
+                            id="custom-test-name"
+                            v-model="testForm.name"
+                            required
+                            placeholder="For example, Vocab sheets 3 and 4"
+                        />
+                        <InputError
+                            :message="
+                                testErrors.name ??
+                                testErrors.selection ??
+                                testErrors['selection.words.0']
+                            "
+                        />
+                    </div>
+                    <DialogFooter>
+                        <Button type="submit" :disabled="testForm.processing">
+                            Create test
+                        </Button>
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
     </div>
 </template>

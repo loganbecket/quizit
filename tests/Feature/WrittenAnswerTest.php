@@ -56,6 +56,39 @@ test('grading with definitions as answers uses the definitions as the answer key
     WrittenAnswerGrader::assertPrompted(fn ($prompt) => json_decode($prompt->prompt, true)[0]['answer_key'] === 'God of the sun');
 });
 
+test('each answer can ask for a different side, as a "both" test does', function () {
+    WrittenAnswerGrader::fake([['correct' => [true, true]]]);
+    $user = User::factory()->create();
+    $studySet = setWithCards($user);
+    [$apollo, $stola] = $studySet->cards()->orderBy('position')->get()->all();
+
+    $this->actingAs($user)->postJson(route('sets.written-answers.grade', $studySet), [
+        'answers' => [
+            ['item' => 'c'.$apollo->id, 'side' => 'term', 'answer' => 'apolo'],
+            ['item' => 'c'.$stola->id, 'side' => 'definition', 'answer' => 'a womans dress'],
+        ],
+    ])->assertOk()->assertExactJson(['graded' => true, 'results' => [true, true]]);
+
+    WrittenAnswerGrader::assertPrompted(function ($prompt) {
+        $items = json_decode($prompt->prompt, true);
+
+        return [$items[0]['question'], $items[0]['answer_key']] === ['God of the sun', 'Apollo']
+            && [$items[1]['question'], $items[1]['answer_key']] === ['Stola', 'A dress for women'];
+    });
+});
+
+test('an answer needs a side', function () {
+    WrittenAnswerGrader::fake();
+    $user = User::factory()->create();
+    $studySet = setWithCards($user);
+
+    $this->actingAs($user)->postJson(route('sets.written-answers.grade', $studySet), [
+        'answers' => [['item' => 'c'.$studySet->cards()->first()->id, 'answer' => 'apolo']],
+    ])->assertJsonValidationErrors('answers.0.side');
+
+    WrittenAnswerGrader::assertNeverPrompted();
+});
+
 test('a reply with the wrong number of results falls back to exact matching', function () {
     WrittenAnswerGrader::fake([['correct' => [true]]]);
     $user = User::factory()->create();

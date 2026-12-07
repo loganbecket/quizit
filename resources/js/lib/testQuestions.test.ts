@@ -148,7 +148,7 @@ describe('mixCounts', () => {
 describe('buildQuestions', () => {
     it('makes one question per card with the chosen kinds', () => {
         const questions = buildQuestions(cards, cards, {
-            answerSide: 'term',
+            answerMode: 'term',
             mix: only('true_false', 'multiple_choice', 'matching', 'written'),
         });
 
@@ -166,7 +166,7 @@ describe('buildQuestions', () => {
 
     it('answers with the chosen side', () => {
         const [question] = buildQuestions([cards[0]], cards, {
-            answerSide: 'definition',
+            answerMode: 'definition',
             mix: only('written'),
         });
 
@@ -174,9 +174,55 @@ describe('buildQuestions', () => {
         expect(question.correctAnswer).toBe('definition 1');
     });
 
+    it('splits "both" about evenly between terms and definitions', () => {
+        const questions = buildQuestions(cards, cards, {
+            answerMode: 'both',
+            mix: only('true_false', 'multiple_choice', 'written'),
+        });
+        const terms = questions.filter((question) => question.side === 'term');
+
+        expect(terms).toHaveLength(cards.length / 2);
+
+        for (const question of questions) {
+            const [term, definition] = [
+                question.card.term,
+                question.card.definition,
+            ];
+
+            expect([question.prompt, question.correctAnswer]).toEqual(
+                question.side === 'term'
+                    ? [definition, term]
+                    : [term, definition],
+            );
+
+            if (question.kind === 'multiple_choice') {
+                const pool = cards.map((card) =>
+                    question.side === 'term' ? card.term : card.definition,
+                );
+
+                expect(
+                    question.options.every((option) => pool.includes(option)),
+                ).toBe(true);
+            }
+        }
+    });
+
+    it('asks for one side across a whole matching group in "both" mode', () => {
+        const questions = buildQuestions(cards, cards, {
+            answerMode: 'both',
+            mix: only('matching'),
+        });
+
+        for (const block of groupQuestions(questions)) {
+            expect(
+                new Set(block.questions.map((question) => question.side)).size,
+            ).toBe(1);
+        }
+    });
+
     it('gives multiple choice four different options including the answer', () => {
         for (const question of buildQuestions(cards, cards, {
-            answerSide: 'term',
+            answerMode: 'term',
             mix: only('multiple_choice'),
         })) {
             if (question.kind !== 'multiple_choice') {
@@ -191,7 +237,7 @@ describe('buildQuestions', () => {
 
     it('keeps matching groups to five cards that share their options', () => {
         const questions = buildQuestions(cards, cards, {
-            answerSide: 'term',
+            answerMode: 'term',
             mix: only('matching'),
         });
         const blocks = groupQuestions(questions);
@@ -219,7 +265,7 @@ describe('buildQuestions', () => {
 
     it('adds wrong options so a small matching group is not a giveaway', () => {
         const [question] = buildQuestions([cards[0]], cards, {
-            answerSide: 'term',
+            answerMode: 'term',
             mix: only('matching'),
         });
 
@@ -232,7 +278,7 @@ describe('buildQuestions', () => {
         const answers = cards.map((card) => card.term);
 
         for (const question of buildQuestions(cards, cards, {
-            answerSide: 'term',
+            answerMode: 'term',
             mix: only('true_false'),
         })) {
             expect(
@@ -247,6 +293,7 @@ describe('isCorrect', () => {
     const base = {
         key: 'k',
         card: cards[0],
+        side: 'term' as const,
         prompt: 'p',
         correctAnswer: 'Domūs',
     };

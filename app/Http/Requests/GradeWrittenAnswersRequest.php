@@ -16,9 +16,11 @@ class GradeWrittenAnswersRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'answer_side' => ['required', Rule::in(['term', 'definition'])],
+            // Each answer names its side. A test page opened before that change sends one side for all.
+            'answer_side' => ['nullable', Rule::in(['term', 'definition'])],
             'answers' => ['required', 'array', 'min:1', 'max:100'],
             'answers.*.item' => ['required', 'string', 'max:20'],
+            'answers.*.side' => ['required_without:answer_side', Rule::in(['term', 'definition'])],
             'answers.*.answer' => ['required', 'string', 'max:500'],
         ];
     }

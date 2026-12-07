@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, setLayoutProps, useForm } from '@inertiajs/vue3';
-import { BookA, GraduationCap, Layers } from '@lucide/vue';
+import { BookA, GraduationCap, Layers, ListChecks } from '@lucide/vue';
 import { computed } from 'vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
@@ -50,6 +50,15 @@ const form = useForm({
     name: props.initial.name,
     selection: { ...props.initial.selection } as CourseTestSelection,
 });
+
+// Words picked one by one on the vocabulary page. The builder can drop them or put them back.
+const chosenWords = props.initial.selection.words.filter((id) =>
+    props.words.some((word) => word.id === id),
+);
+
+function toggleChosenWords(): void {
+    form.selection.words = form.selection.words.length ? [] : [...chosenWords];
+}
 
 const selection = computed(() => form.selection);
 const allSets = computed(() => [
@@ -121,6 +130,7 @@ function chooseEverything(): void {
         sets: [],
         vocabulary_units: [],
         vocabulary_without_unit: false,
+        words: [],
     };
 }
 
@@ -133,6 +143,7 @@ function chooseAllVocabulary(): void {
             .map((unit) => unit.id)
             .filter((id) => wordsIn(id).length > 0),
         vocabulary_without_unit: wordsIn(null).length > 0,
+        words: [],
     };
 }
 
@@ -143,6 +154,7 @@ function clearAll(): void {
         sets: [],
         vocabulary_units: [],
         vocabulary_without_unit: false,
+        words: [],
     };
 }
 
@@ -161,7 +173,10 @@ const counts = computed(() => {
     const words = new Set<number>();
     sets.forEach((set) => set.vocabulary_ids.forEach((id) => words.add(id)));
     props.words.forEach((word) => {
-        if (unitVocabularyChosen(word.unit_id)) {
+        if (
+            unitVocabularyChosen(word.unit_id) ||
+            selection.value.words.includes(word.id)
+        ) {
             words.add(word.id);
         }
     });
@@ -357,6 +372,27 @@ const checkboxClass = 'size-4 shrink-0 accent-primary disabled:opacity-60';
                         </span>
                     </label>
                 </div>
+            </div>
+
+            <div v-if="chosenWords.length" class="grid gap-1 border-t pt-3">
+                <label
+                    class="flex cursor-pointer items-center gap-3 rounded-md p-2 font-medium hover:bg-muted"
+                >
+                    <input
+                        type="checkbox"
+                        :class="checkboxClass"
+                        :checked="selection.all || selection.words.length > 0"
+                        :disabled="selection.all"
+                        @change="toggleChosenWords"
+                    />
+                    <ListChecks class="size-4 text-muted-foreground" />
+                    <span class="flex-1"
+                        >Words chosen on the vocabulary page</span
+                    >
+                    <span class="text-xs font-normal text-muted-foreground">
+                        {{ plural(chosenWords.length, 'word') }}
+                    </span>
+                </label>
             </div>
         </div>
 

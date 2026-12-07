@@ -12,12 +12,13 @@ use Illuminate\Support\Carbon;
 
 /**
  * A saved test that draws from any part of a course. The selection names what is in it;
- * whole units and "everything" include content that is added later.
+ * whole units and "everything" include content that is added later. `words` holds vocabulary
+ * words that were picked one by one.
  *
  * @property int $id
  * @property int $course_id
  * @property string $name
- * @property array{all?: bool, units?: list<int>, sets?: list<int>, vocabulary_units?: list<int>, vocabulary_without_unit?: bool} $selection
+ * @property array{all?: bool, units?: list<int>, sets?: list<int>, vocabulary_units?: list<int>, vocabulary_without_unit?: bool, words?: list<int>} $selection
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
@@ -67,7 +68,7 @@ class CourseTest extends Model
     /**
      * Get the selection with every key present.
      *
-     * @return array{all: bool, units: list<int>, sets: list<int>, vocabulary_units: list<int>, vocabulary_without_unit: bool}
+     * @return array{all: bool, units: list<int>, sets: list<int>, vocabulary_units: list<int>, vocabulary_without_unit: bool, words: list<int>}
      */
     public function normalizedSelection(): array
     {
@@ -81,6 +82,7 @@ class CourseTest extends Model
             'sets' => $ids('sets'),
             'vocabulary_units' => $ids('vocabulary_units'),
             'vocabulary_without_unit' => (bool) ($selection['vocabulary_without_unit'] ?? false),
+            'words' => $ids('words'),
         ];
     }
 }

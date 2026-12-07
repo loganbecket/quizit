@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, router, setLayoutProps } from '@inertiajs/vue3';
-import { Check, RotateCcw, Sparkles, X } from '@lucide/vue';
+import { ClipboardList } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -16,6 +16,7 @@ import {
     questionKinds,
 } from '@/lib/testQuestions';
 import type {
+    AnswerMode,
     AnswerSide,
     Question,
     QuestionKind,
@@ -27,7 +28,15 @@ import type { DeckCard, DeckInfo } from '@/types';
 const props = defineProps<{
     deck: DeckInfo;
     cards: DeckCard[];
+    // Keys of the terms to test, such as the ones missed last time. Empty means all of them.
+    focus: string[];
 }>();
+
+const testCards = computed(() =>
+    props.focus.length
+        ? props.cards.filter((card) => props.focus.includes(card.id))
+        : props.cards,
+);
 
 setLayoutProps({
     breadcrumbs: deckCrumbs(props.deck, {
@@ -37,20 +46,17 @@ setLayoutProps({
     }),
 });
 
-const backLabel = {
-    set: 'Back to set',
-    vocabulary: 'Back to vocabulary',
-    course_test: 'Back to test results',
-}[props.deck.kind];
-
 const settingsKey = 'quizit.test-settings';
 const allKinds = questionKinds.map(({ kind }) => kind);
 
-function loadSettings(): { answerSide: AnswerSide; mix: QuestionMix } {
+function loadSettings(): { answerSide: AnswerMode; mix: QuestionMix } {
     try {
         const saved = JSON.parse(localStorage.getItem(settingsKey) ?? '{}');
-        const answerSide: AnswerSide =
-            saved.answerSide === 'definition' ? 'definition' : 'term';
+        const answerSide: AnswerMode = ['definition', 'both'].includes(
+            saved.answerSide,
+        )
+            ? saved.answerSide
+            : 'term';
 
         if (saved.mix && typeof saved.mix === 'object') {
             const mix = Object.fromEntries(
@@ -111,16 +117,16 @@ function balanceMix(mix: QuestionMix): QuestionMix {
 }
 
 const savedSettings = loadSettings();
-const answerSide = ref<AnswerSide>(savedSettings.answerSide);
+const answerSide = ref<AnswerMode>(savedSettings.answerSide);
 const mix = ref<QuestionMix>(savedSettings.mix);
-const questionLimit = ref<number>(props.cards.length);
+const questionLimit = ref<number>(testCards.value.length);
 const questions = ref<Question[]>([]);
 const answers = ref<Record<string, string>>({});
+// Once submitted, the answers are locked while the test is saved and the review page opens.
 const isSubmitted = ref(false);
 const isGrading = ref(false);
 // Typed answers that the local model accepted although they don't match exactly.
 const acceptedByGrader = ref<Record<string, boolean>>({});
-const graderUnavailable = ref(false);
 const isStarted = ref(false);
 
 watch(
@@ -135,13 +141,15 @@ watch(
 );
 
 const plannedCounts = computed(() =>
-    mixCounts(Math.min(questionLimit.value, props.cards.length), mix.value),
+    mixCounts(Math.min(questionLimit.value, testCards.value.length), mix.value),
 );
 
 const questionLimitOptions = computed(() => {
-    const options = [10, 20, 30].filter((count) => count < props.cards.length);
+    const options = [10, 20, 30].filter(
+        (count) => count < testCards.value.length,
+    );
 
-    return [...options, props.cards.length];
+    return [...options, testCards.value.length];
 });
 
 const blocks = computed(() => groupQuestions(questions.value));
@@ -162,27 +170,18 @@ const answeredCount = computed(
         ).length,
 );
 
-const correctCount = computed(
-    () => questions.value.filter((question) => isRight(question)).length,
-);
+const answerModes: { mode: AnswerMode; label: string }[] = [
+    { mode: 'term', label: 'Term' },
+    { mode: 'definition', label: 'Definition' },
+    { mode: 'both', label: 'Both' },
+];
 
-const missedCards = computed(() =>
-    questions.value
-        .filter((question) => !isRight(question))
-        .map((question) => question.card),
-);
+// Each question shows one side and asks for the other.
+const promptLabel = (side: AnswerSide) =>
+    side === 'term' ? 'Definition' : 'Term';
 
-const scorePercent = computed(() =>
-    Math.round((correctCount.value / questions.value.length) * 100),
-);
-
-const promptLabel = computed(() =>
-    answerSide.value === 'term' ? 'Definition' : 'Term',
-);
-
-const answerLabel = computed(() =>
-    answerSide.value === 'term' ? 'Term' : 'Definition',
-);
+const answerLabel = (side: AnswerSide) =>
+    side === 'term' ? 'Term' : 'Definition';
 
 /**
  * Move one slider and share the rest of the 100 among the others, keeping
@@ -223,13 +222,12 @@ function startTest(cards: DeckCard[], limit: number): void {
         shuffle(cards).slice(0, limit),
         props.cards,
         {
-            answerSide: answerSide.value,
+            answerMode: answerSide.value,
             mix: mix.value,
         },
     );
     answers.value = {};
     acceptedByGrader.value = {};
-    graderUnavailable.value = false;
     isSubmitted.value = false;
     isStarted.value = true;
     window.scrollTo({ top: 0 });
@@ -256,7 +254,7 @@ function xsrfToken(): string {
 
 /**
  * Ask the local model about typed answers that don't match the answer key exactly.
- * If it is unavailable, those answers stay wrong and the results say so.
+ * If it is unavailable, those answers stay wrong.
  */
 async function gradeTypedAnswers(): Promise<void> {
     const toCheck = questions.value.filter(
@@ -279,9 +277,9 @@ async function gradeTypedAnswers(): Promise<void> {
                 'X-XSRF-TOKEN': xsrfToken(),
             },
             body: JSON.stringify({
-                answer_side: answerSide.value,
                 answers: toCheck.map((question) => ({
                     item: question.card.id,
+                    side: question.side,
                     answer: answers.value[question.key],
                 })),
             }),
@@ -291,8 +289,6 @@ async function gradeTypedAnswers(): Promise<void> {
             : { graded: false };
 
         if (!result.graded || !result.results) {
-            graderUnavailable.value = true;
-
             return;
         }
 
@@ -302,16 +298,18 @@ async function gradeTypedAnswers(): Promise<void> {
             }
         });
     } catch {
-        graderUnavailable.value = true;
+        // Typed answers then have to match the answer key exactly.
     }
 }
 
+/**
+ * Grade the test, save it with every answer, and open its review page.
+ */
 async function submitTest(): Promise<void> {
+    isSubmitted.value = true;
     isGrading.value = true;
     await gradeTypedAnswers();
     isGrading.value = false;
-    isSubmitted.value = true;
-    window.scrollTo({ top: 0, behavior: 'smooth' });
 
     router.post(
         props.deck.urls.attempts,
@@ -320,52 +318,35 @@ async function submitTest(): Promise<void> {
                 item: question.card.id,
                 kind: question.kind,
                 correct: isRight(question),
+                side: question.side,
+                answer: answers.value[question.key]?.trim() || null,
+                shown:
+                    question.kind === 'true_false'
+                        ? question.shownAnswer
+                        : null,
+                options:
+                    question.kind === 'multiple_choice' ||
+                    question.kind === 'matching'
+                        ? question.options
+                        : null,
+                accepted: acceptedByGrader.value[question.key] === true,
             })),
         },
-        { preserveState: true, preserveScroll: true },
+        {
+            onError: () => {
+                isSubmitted.value = false;
+            },
+            onNetworkError: () => {
+                isSubmitted.value = false;
+            },
+        },
     );
 }
 
-function retakeMissed(): void {
-    startTest(missedCards.value, missedCards.value.length);
-}
-
-function retakeAll(): void {
-    startTest(props.cards, questionLimit.value);
-}
-
 function choiceClass(question: Question, choice: string): string {
-    const isSelected = answers.value[question.key] === choice;
-    const isRightChoice =
-        question.kind === 'true_false'
-            ? choice === String(question.shownAnswer === question.correctAnswer)
-            : choice === question.correctAnswer;
-
-    if (!isSubmitted.value) {
-        return isSelected
-            ? 'border-primary bg-primary/10 ring-2 ring-primary/40'
-            : 'hover:border-primary/40 hover:bg-accent';
-    }
-
-    if (isRightChoice) {
-        return 'border-green-600 bg-green-50 dark:bg-green-950/40';
-    }
-
-    if (isSelected) {
-        return 'border-red-600 bg-red-50 dark:bg-red-950/40';
-    }
-
-    return 'opacity-60';
-}
-
-function resultClass(question: Question): string {
-    if (!isSubmitted.value) {
-        return '';
-    }
-
-    return isRight(question)
-        ? 'border-green-600 bg-green-50 dark:bg-green-950/40'
-        : 'border-red-600 bg-red-50 dark:bg-red-950/40';
+    return answers.value[question.key] === choice
+        ? 'border-primary bg-primary/10 ring-2 ring-primary/40'
+        : 'hover:border-primary/40 hover:bg-accent';
 }
 
 function optionLetter(index: number): string {
@@ -395,6 +376,24 @@ function isSkipped(question: Question): boolean {
                     Choose the mix of questions. You can retake the test as many
                     times as you want.
                 </p>
+            </div>
+
+            <div
+                v-if="focus.length"
+                class="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-muted/50 p-3 text-sm"
+            >
+                <span class="flex items-center gap-2">
+                    <ClipboardList class="size-4 text-primary" />
+                    This test covers the {{ testCards.length }}
+                    {{ testCards.length === 1 ? 'term' : 'terms' }} that you
+                    missed.
+                </span>
+                <Link
+                    :href="deck.urls.test"
+                    class="font-medium text-primary underline-offset-4 hover:underline"
+                >
+                    Test all {{ cards.length }} terms instead
+                </Link>
             </div>
 
             <fieldset class="grid gap-2">
@@ -461,22 +460,22 @@ function isSkipped(question: Question): boolean {
                 <legend class="mb-2 text-sm font-medium">Answer with</legend>
                 <div class="flex flex-wrap gap-2">
                     <Button
+                        v-for="{ mode, label } in answerModes"
+                        :key="mode"
                         type="button"
-                        :variant="answerSide === 'term' ? 'default' : 'outline'"
-                        @click="answerSide = 'term'"
+                        :variant="answerSide === mode ? 'default' : 'outline'"
+                        @click="answerSide = mode"
                     >
-                        Term
-                    </Button>
-                    <Button
-                        type="button"
-                        :variant="
-                            answerSide === 'definition' ? 'default' : 'outline'
-                        "
-                        @click="answerSide = 'definition'"
-                    >
-                        Definition
+                        {{ label }}
                     </Button>
                 </div>
+                <p
+                    v-if="answerSide === 'both'"
+                    class="text-sm text-muted-foreground"
+                >
+                    About half the questions ask for the term, and half ask for
+                    the definition.
+                </p>
             </fieldset>
 
             <fieldset class="grid gap-2">
@@ -491,7 +490,9 @@ function isSkipped(question: Question): boolean {
                         "
                         @click="questionLimit = count"
                     >
-                        {{ count === cards.length ? `All ${count}` : count }}
+                        {{
+                            count === testCards.length ? `All ${count}` : count
+                        }}
                     </Button>
                 </div>
             </fieldset>
@@ -500,52 +501,13 @@ function isSkipped(question: Question): boolean {
                 <Button
                     size="lg"
                     :disabled="allKinds.every((kind) => mix[kind] === 0)"
-                    @click="startTest(cards, questionLimit)"
+                    @click="startTest(testCards, questionLimit)"
                     >Start test</Button
                 >
             </div>
         </div>
 
         <template v-else>
-            <div
-                v-if="isSubmitted"
-                class="flex flex-col gap-4 rounded-2xl border bg-card p-6 shadow-sm"
-            >
-                <div>
-                    <p class="text-sm text-muted-foreground">Your score</p>
-                    <p class="text-4xl font-semibold">{{ scorePercent }}%</p>
-                    <p class="text-muted-foreground">
-                        {{ correctCount }} of {{ questions.length }} correct
-                    </p>
-                    <p
-                        v-if="graderUnavailable"
-                        class="mt-2 text-sm text-amber-700 dark:text-amber-400"
-                    >
-                        The answer checker wasn't available, so typed answers
-                        had to match the answer key exactly.
-                    </p>
-                </div>
-                <div class="flex flex-wrap gap-2">
-                    <Button @click="retakeAll">
-                        <RotateCcw />
-                        Retake test
-                    </Button>
-                    <Button
-                        v-if="missedCards.length"
-                        variant="outline"
-                        @click="retakeMissed"
-                    >
-                        Retest the {{ missedCards.length }} I missed
-                    </Button>
-                    <Button variant="ghost" @click="isStarted = false">
-                        Change settings
-                    </Button>
-                    <Button variant="ghost" as-child>
-                        <Link :href="deck.urls.home">{{ backLabel }}</Link>
-                    </Button>
-                </div>
-            </div>
-
             <ol class="flex flex-col gap-4">
                 <li
                     v-for="block in blocks"
@@ -563,8 +525,17 @@ function isSkipped(question: Question): boolean {
                                 </span>
                                 <p class="text-sm text-muted-foreground">
                                     Choose the matching
-                                    {{ answerLabel.toLowerCase() }} for each
-                                    {{ promptLabel.toLowerCase() }}.
+                                    {{
+                                        answerLabel(
+                                            block.questions[0].side,
+                                        ).toLowerCase()
+                                    }}
+                                    for each
+                                    {{
+                                        promptLabel(
+                                            block.questions[0].side,
+                                        ).toLowerCase()
+                                    }}.
                                 </p>
                             </div>
                             <span
@@ -596,12 +567,11 @@ function isSkipped(question: Question): boolean {
                             v-for="question in block.questions"
                             :key="question.key"
                             class="grid gap-2 rounded-lg border p-3 sm:grid-cols-[1fr_auto] sm:items-center"
-                            :class="resultClass(question)"
                         >
                             <p class="font-medium">{{ question.prompt }}</p>
                             <select
                                 class="h-9 rounded-md border border-input bg-background px-3 text-sm shadow-xs disabled:opacity-80"
-                                :aria-label="`${answerLabel} for ${question.prompt}`"
+                                :aria-label="`${answerLabel(question.side)} for ${question.prompt}`"
                                 :value="answers[question.key] ?? ''"
                                 :disabled="isSubmitted"
                                 @change="
@@ -628,15 +598,6 @@ function isSkipped(question: Question): boolean {
                                     }}
                                 </option>
                             </select>
-                            <p
-                                v-if="isSubmitted && !isRight(question)"
-                                class="text-sm sm:col-span-2"
-                            >
-                                Correct answer:
-                                <span class="font-medium">{{
-                                    question.correctAnswer
-                                }}</span>
-                            </p>
                         </div>
                     </template>
 
@@ -651,7 +612,7 @@ function isSkipped(question: Question): boolean {
                                     <span
                                         class="text-xs tracking-wide text-muted-foreground uppercase"
                                     >
-                                        {{ promptLabel }}
+                                        {{ promptLabel(question.side) }}
                                     </span>
                                     <p class="text-lg font-medium">
                                         {{ question.prompt }}
@@ -671,7 +632,7 @@ function isSkipped(question: Question): boolean {
                                     <span
                                         class="text-xs tracking-wide text-muted-foreground uppercase"
                                     >
-                                        {{ answerLabel }}
+                                        {{ answerLabel(question.side) }}
                                     </span>
                                     <p class="font-medium">
                                         {{ question.shownAnswer }}
@@ -692,19 +653,6 @@ function isSkipped(question: Question): boolean {
                                         }}</span>
                                     </button>
                                 </div>
-                                <p
-                                    v-if="
-                                        isSubmitted &&
-                                        question.shownAnswer !==
-                                            question.correctAnswer
-                                    "
-                                    class="text-sm"
-                                >
-                                    Correct answer:
-                                    <span class="font-medium">{{
-                                        question.correctAnswer
-                                    }}</span>
-                                </p>
                             </template>
 
                             <!-- Multiple choice -->
@@ -722,20 +670,6 @@ function isSkipped(question: Question): boolean {
                                     @click="setAnswer(question, option)"
                                 >
                                     <span>{{ option }}</span>
-                                    <Check
-                                        v-if="
-                                            isSubmitted &&
-                                            option === question.correctAnswer
-                                        "
-                                        class="size-4 shrink-0 text-green-600"
-                                    />
-                                    <X
-                                        v-else-if="
-                                            isSubmitted &&
-                                            answers[question.key] === option
-                                        "
-                                        class="size-4 shrink-0 text-red-600"
-                                    />
                                 </button>
                             </div>
 
@@ -743,10 +677,9 @@ function isSkipped(question: Question): boolean {
                             <template v-else>
                                 <Input
                                     :model-value="answers[question.key] ?? ''"
-                                    :class="resultClass(question)"
                                     :disabled="isSubmitted"
-                                    :aria-label="`Type the ${answerLabel.toLowerCase()}`"
-                                    :placeholder="`Type the ${answerLabel.toLowerCase()}`"
+                                    :aria-label="`Type the ${answerLabel(question.side).toLowerCase()}`"
+                                    :placeholder="`Type the ${answerLabel(question.side).toLowerCase()}`"
                                     autocomplete="off"
                                     autocapitalize="off"
                                     spellcheck="false"
@@ -755,56 +688,27 @@ function isSkipped(question: Question): boolean {
                                             setAnswer(question, String(value))
                                     "
                                 />
-                                <p
-                                    v-if="
-                                        isSubmitted &&
-                                        acceptedByGrader[question.key]
-                                    "
-                                    class="flex items-center gap-1.5 text-sm"
-                                >
-                                    <Sparkles
-                                        class="size-4 shrink-0 text-green-600"
-                                    />
-                                    <span
-                                        >Accepted as close enough. The answer
-                                        key says:
-                                        <span class="font-medium">{{
-                                            question.correctAnswer
-                                        }}</span></span
-                                    >
-                                </p>
-                                <p
-                                    v-if="isSubmitted && !isRight(question)"
-                                    class="text-sm"
-                                >
-                                    Correct answer:
-                                    <span class="font-medium">{{
-                                        question.correctAnswer
-                                    }}</span>
-                                </p>
                             </template>
-
-                            <p
-                                v-if="isSubmitted && isSkipped(question)"
-                                class="text-sm text-red-600"
-                            >
-                                You skipped this question.
-                            </p>
                         </div>
                     </template>
                 </li>
             </ol>
 
             <div
-                v-if="!isSubmitted"
                 class="sticky bottom-0 flex items-center justify-between gap-4 border-t bg-background/95 py-4 backdrop-blur"
             >
                 <span class="text-sm text-muted-foreground">
                     {{ answeredCount }} of {{ questions.length }} answered
                 </span>
-                <Button size="lg" :disabled="isGrading" @click="submitTest">
-                    <Spinner v-if="isGrading" />
-                    {{ isGrading ? 'Checking typed answers…' : 'Submit test' }}
+                <Button size="lg" :disabled="isSubmitted" @click="submitTest">
+                    <Spinner v-if="isSubmitted" />
+                    {{
+                        isGrading
+                            ? 'Checking typed answers…'
+                            : isSubmitted
+                              ? 'Saving…'
+                              : 'Submit test'
+                    }}
                 </Button>
             </div>
         </template>

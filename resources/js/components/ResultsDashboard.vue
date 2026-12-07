@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { CircleCheck, CircleX } from '@lucide/vue';
+import { Link } from '@inertiajs/vue3';
+import { ChevronRight, CircleCheck, CircleX } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import ScoreChart from '@/components/ScoreChart.vue';
 import { formatTakenAt, scorePercent } from '@/lib/study';
 import { questionKinds } from '@/lib/testQuestions';
+import { show as showAttempt } from '@/routes/test-attempts';
 import type {
     CardToReview,
     KindAccuracy,
@@ -85,8 +87,8 @@ function kindList(attempt: ResultAttempt): string {
                 <div>
                     <h2 class="text-lg font-semibold">Score over time</h2>
                     <p class="text-sm text-muted-foreground">
-                        Each point is one test. The test history below lists
-                        every score.
+                        Each point is one test. Open a test in the history
+                        below to review its answers.
                     </p>
                 </div>
                 <ScoreChart :attempts="attempts" />
@@ -220,12 +222,26 @@ function kindList(attempt: ResultAttempt): string {
                                 <th class="px-4 py-3 font-medium">
                                     Question types
                                 </th>
+                                <th class="px-4 py-3">
+                                    <span class="sr-only">Review</span>
+                                </th>
                             </tr>
                         </thead>
                         <tbody class="divide-y">
-                            <tr v-for="attempt in history" :key="attempt.id">
+                            <tr
+                                v-for="attempt in history"
+                                :key="attempt.id"
+                                class="relative transition-colors hover:bg-muted/50"
+                            >
                                 <td class="px-4 py-3 whitespace-nowrap">
-                                    {{ formatTakenAt(attempt) }}
+                                    <!-- The link covers the whole row. -->
+                                    <Link
+                                        :href="showAttempt(attempt.id)"
+                                        class="after:absolute after:inset-0"
+                                        :aria-label="`Review the test from ${formatTakenAt(attempt)}`"
+                                    >
+                                        {{ formatTakenAt(attempt) }}
+                                    </Link>
                                 </td>
                                 <td
                                     class="px-4 py-3 text-right font-medium tabular-nums"
@@ -240,6 +256,12 @@ function kindList(attempt: ResultAttempt): string {
                                 </td>
                                 <td class="px-4 py-3 text-muted-foreground">
                                     {{ kindList(attempt) }}
+                                </td>
+                                <td
+                                    class="px-4 py-3 text-right whitespace-nowrap text-primary"
+                                >
+                                    Review
+                                    <ChevronRight class="inline size-4" />
                                 </td>
                             </tr>
                         </tbody>

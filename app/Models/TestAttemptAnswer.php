@@ -9,6 +9,8 @@ use Illuminate\Support\Carbon;
 
 /**
  * One question of a finished test, with a copy of the card's or vocabulary word's term and definition.
+ * Tests taken since review was added also keep the question's order, the side that it asked
+ * for, the student's answer, and the choices that it showed. Older answers have none of them.
  *
  * @property int $id
  * @property int $test_attempt_id
@@ -17,11 +19,17 @@ use Illuminate\Support\Carbon;
  * @property string $term
  * @property string $definition
  * @property string $question_kind
+ * @property int|null $position
+ * @property string|null $answer_side
+ * @property string|null $given_answer
+ * @property string|null $shown_answer
+ * @property list<string>|null $options
  * @property bool $correct
+ * @property bool $accepted_by_grader
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['card_id', 'vocabulary_word_id', 'term', 'definition', 'question_kind', 'correct'])]
+#[Fillable(['card_id', 'vocabulary_word_id', 'term', 'definition', 'question_kind', 'position', 'answer_side', 'given_answer', 'shown_answer', 'options', 'correct', 'accepted_by_grader'])]
 class TestAttemptAnswer extends Model
 {
     /**
@@ -38,6 +46,8 @@ class TestAttemptAnswer extends Model
     {
         return [
             'correct' => 'boolean',
+            'accepted_by_grader' => 'boolean',
+            'options' => 'array',
         ];
     }
 

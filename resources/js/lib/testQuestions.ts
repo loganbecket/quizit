@@ -3,6 +3,11 @@ import type { DeckCard } from '@/types';
 
 export type AnswerSide = 'term' | 'definition';
 
+/**
+ * What a test asks for: always the term, always the definition, or both in about equal parts.
+ */
+export type AnswerMode = AnswerSide | 'both';
+
 export type QuestionKind =
     | 'true_false'
     | 'multiple_choice'
@@ -27,6 +32,8 @@ export const matchingGroupSize = 5;
 type BaseQuestion = {
     key: string;
     card: DeckCard;
+    // The side that the student answers with. The prompt shows the other side.
+    side: AnswerSide;
     prompt: string;
     correctAnswer: string;
 };
@@ -82,9 +89,28 @@ export const evenMix: QuestionMix = {
 };
 
 export type TestOptions = {
-    answerSide: AnswerSide;
+    answerMode: AnswerMode;
     mix: QuestionMix;
 };
+
+/**
+ * Pick a side for each of `count` questions. In "both" mode, half of them ask for the
+ * term and half for the definition, in random order.
+ */
+function pickSides(count: number, mode: AnswerMode): AnswerSide[] {
+    if (mode !== 'both') {
+        return Array<AnswerSide>(count).fill(mode);
+    }
+
+    const first: AnswerSide = Math.random() < 0.5 ? 'term' : 'definition';
+    const second: AnswerSide = first === 'term' ? 'definition' : 'term';
+
+    return shuffle(
+        Array.from({ length: count }, (_, index) =>
+            index % 2 === 0 ? first : second,
+        ),
+    );
+}
 
 function answerFor(card: DeckCard, side: AnswerSide): string {
     return side === 'term' ? card.term : card.definition;
@@ -195,17 +221,19 @@ export function buildQuestions(
     allCards: readonly DeckCard[],
     options: TestOptions,
 ): Question[] {
-    const side = options.answerSide;
     const shuffled = shuffle(cards);
     const kinds = assignKinds(shuffled.length, options.mix);
+    const sides = pickSides(shuffled.length, options.answerMode);
     const questions: Question[] = [];
     const matchingCards: DeckCard[] = [];
 
     shuffled.forEach((card, index) => {
         const kind = kinds[index];
+        const side = sides[index];
         const base = {
             key: `${kind}-${card.id}-${index}`,
             card,
+            side,
             prompt: promptFor(card, side),
             correctAnswer: answerFor(card, side),
         };
@@ -242,8 +270,11 @@ export function buildQuestions(
     });
 
     const groupCount = Math.ceil(matchingCards.length / matchingGroupSize);
+    // A matching group shares one list of answers, so the whole group asks for one side.
+    const groupSides = pickSides(groupCount, options.answerMode);
 
     for (let group = 0; group < groupCount; group++) {
+        const side = groupSides[group];
         const groupCards = matchingCards.filter(
             (_, index) => index % groupCount === group,
         );
@@ -265,6 +296,7 @@ export function buildQuestions(
         const groupQuestions: MatchingQuestion[] = groupCards.map((card) => ({
             key: `${groupKey}-${card.id}`,
             card,
+            side,
             prompt: promptFor(card, side),
             correctAnswer: answerFor(card, side),
             kind: 'matching',
