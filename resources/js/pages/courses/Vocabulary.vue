@@ -1,5 +1,12 @@
 <script setup lang="ts">
-import { Head, Link, router, setLayoutProps, useForm } from '@inertiajs/vue3';
+import {
+    Head,
+    Link,
+    router,
+    setLayoutProps,
+    useForm,
+    usePage,
+} from '@inertiajs/vue3';
 import {
     ChartLine,
     History,
@@ -179,12 +186,33 @@ function addWords(): void {
 }
 
 // The list: search, filter by unit and memo, and edit in place.
-const search = ref('');
-const unitFilter = ref<string>('all');
-const levelFilter = ref<string>('all');
+// The filters start from the page address, such as "?unit=3&level=learning&memo[]=Vocab+sheet+1",
+// so a refresh, the back button, or a shared link keeps the same view.
+const page = usePage();
+const initialQuery = new URL(page.url, window.location.origin).searchParams;
+const queryLevels = ['new', 'learning', 'familiar', 'known'];
+const queryUnit = initialQuery.get('unit') ?? 'all';
+
+const search = ref(initialQuery.get('q') ?? '');
+const unitFilter = ref<string>(
+    queryUnit === 'none' ||
+        props.units.some((unit) => String(unit.id) === queryUnit)
+        ? queryUnit
+        : 'all',
+);
+const levelFilter = ref<string>(
+    queryLevels.includes(initialQuery.get('level') ?? '')
+        ? (initialQuery.get('level') as string)
+        : 'all',
+);
 
 // The memo filter holds the memos to show. An empty string stands for words without a memo.
-const memoFilter = ref<string[]>([]);
+// The server may number the entries, as in "memo[0]=...&memo[1]=...".
+const memoFilter = ref<string[]>(
+    [...initialQuery.entries()]
+        .filter(([key]) => /^memo\[\d*\]$/.test(key))
+        .map(([, value]) => value),
+);
 const NO_MEMO = '';
 
 const memoOptions = computed(() =>
@@ -224,7 +252,7 @@ function toggleMemo(memo: string): void {
 const starred = ref<Record<number, boolean>>({});
 // Levels can be set by hand on this page, so they live here too, by word id.
 const levels = ref<Record<number, KnowledgeLevel>>({});
-const starredOnly = ref(false);
+const starredOnly = ref(initialQuery.get('starred') === '1');
 
 watch(
     () => props.words,
@@ -405,6 +433,64 @@ function confirmDelete(): void {
         onFinish: () => (isDeleting.value = false),
     });
 }
+
+/**
+ * Keep the page address in step with the filters, without reloading the page. Filters
+ * left at their defaults stay out of the address.
+ */
+function filterUrl(): string {
+    const query = new URLSearchParams();
+    const text = search.value.trim();
+
+    if (text) {
+        query.set('q', text);
+    }
+
+    if (unitFilter.value !== 'all') {
+        query.set('unit', unitFilter.value);
+    }
+
+    if (levelFilter.value !== 'all') {
+        query.set('level', levelFilter.value);
+    }
+
+    for (const memo of memoFilter.value) {
+        // PHP keeps only the last of repeated keys, so each memo is a list entry.
+        query.append('memo[]', memo);
+    }
+
+    if (starredOnly.value) {
+        query.set('starred', '1');
+    }
+
+    const queryString = query.toString();
+
+    return `${window.location.pathname}${queryString ? `?${queryString}` : ''}`;
+}
+
+let urlTimer: ReturnType<typeof setTimeout> | undefined;
+
+watch(
+    [search, unitFilter, levelFilter, memoFilter, starredOnly],
+    () => {
+        // Typing in the search box updates the address once the typing pauses.
+        clearTimeout(urlTimer);
+        urlTimer = setTimeout(() => {
+            const url = filterUrl();
+
+            if (
+                url !== `${window.location.pathname}${window.location.search}`
+            ) {
+                router.replace({
+                    url,
+                    preserveState: true,
+                    preserveScroll: true,
+                });
+            }
+        }, 300);
+    },
+    { deep: true },
+);
 </script>
 
 <template>
