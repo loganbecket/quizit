@@ -8,7 +8,7 @@ import {
     normalizeAnswer,
 } from '@/lib/testQuestions';
 import type { Question, QuestionKind, QuestionMix } from '@/lib/testQuestions';
-import type { StudyCard } from '@/types';
+import type { DeckCard } from '@/types';
 
 function only(...kinds: QuestionKind[]): QuestionMix {
     return {
@@ -19,8 +19,8 @@ function only(...kinds: QuestionKind[]): QuestionMix {
     };
 }
 
-const cards: StudyCard[] = Array.from({ length: 12 }, (_, index) => ({
-    id: index + 1,
+const cards: DeckCard[] = Array.from({ length: 12 }, (_, index) => ({
+    id: `c${index + 1}`,
     term: `term ${index + 1}`,
     definition: `definition ${index + 1}`,
 }));

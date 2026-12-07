@@ -18,7 +18,7 @@ class GradeWrittenAnswersRequest extends FormRequest
         return [
             'answer_side' => ['required', Rule::in(['term', 'definition'])],
             'answers' => ['required', 'array', 'min:1', 'max:100'],
-            'answers.*.card_id' => ['required', 'integer'],
+            'answers.*.item' => ['required', 'string', 'max:20'],
             'answers.*.answer' => ['required', 'string', 'max:500'],
         ];
     }

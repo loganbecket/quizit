@@ -4,11 +4,16 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\StudySetRequest;
 use App\Models\Card;
+use App\Models\Course;
 use App\Models\StudySet;
-use App\Models\TestAttempt;
-use App\Models\TestAttemptAnswer;
+use App\Models\Unit;
+use App\Models\VocabularyWord;
+use App\Support\StudyDeck;
+use App\Support\StudyPages;
+use App\Support\StudySetSummary;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
@@ -16,36 +21,53 @@ use Inertia\Response;
 
 class StudySetController extends Controller
 {
+    public function __construct(private StudyPages $pages) {}
+
     /**
-     * Show the user's study sets.
+     * Show the library: the user's courses, then the sets that are not in a course.
      */
     public function index(Request $request): Response
     {
-        $studySets = $request->user()
-            ->studySets()
-            ->withCount('cards')
-            ->with(['testAttempts' => fn ($query) => $query->limit(1)])
-            ->latest('updated_at')
+        $courses = $request->user()
+            ->courses()
+            ->with('units')
+            ->withCount(['units', 'studySets'])
+            ->orderBy('name')
             ->get()
-            ->map(fn (StudySet $studySet): array => [
-                'id' => $studySet->id,
-                'title' => $studySet->title,
-                'description' => $studySet->description,
-                'cards_count' => $studySet->cards_count,
-                'last_score' => $this->formatAttempt($studySet->testAttempts->first()),
+            ->map(fn (Course $course): array => [
+                'id' => $course->id,
+                'name' => $course->name,
+                'description' => $course->description,
+                'units_count' => $course->units_count,
+                'sets_count' => $course->study_sets_count,
+                'units' => $course->units->map(fn (Unit $unit): array => ['id' => $unit->id, 'name' => $unit->name])->values()->all(),
             ]);
 
+        $studySets = StudySetSummary::query($request->user()->studySets()->whereNull('course_id'))
+            ->get()
+            ->map(StudySetSummary::from(...));
+
         return Inertia::render('sets/Index', [
+            'courses' => $courses,
             'studySets' => $studySets,
         ]);
     }
 
     /**
-     * Show the form for creating a new study set.
+     * Show the form for creating a new study set. A course and unit in the query
+     * string, such as from a course page, are chosen in advance.
      */
-    public function create(): Response
+    public function create(Request $request): Response
     {
-        return Inertia::render('sets/Create');
+        $courses = $this->courseOptions($request);
+        $course = $courses->firstWhere('id', $request->integer('course'));
+        $unitId = $request->integer('unit');
+
+        return Inertia::render('sets/Create', [
+            'courses' => $courses,
+            'courseId' => $course['id'] ?? null,
+            'unitId' => $course !== null && collect($course['units'])->contains('id', $unitId) ? $unitId : null,
+        ]);
     }
 
     /**
@@ -54,7 +76,8 @@ class StudySetController extends Controller
     public function store(StudySetRequest $request): RedirectResponse
     {
         $studySet = DB::transaction(function () use ($request): StudySet {
-            $studySet = $request->user()->studySets()->create($request->safe()->only(['title', 'description']));
+            $studySet = $request->user()->studySets()->create($request->safe()->only(['title', 'description', 'course_id', 'unit_id']));
+            $studySet->vocabularyWords()->sync($request->validated('vocabulary_word_ids') ?? []);
             $studySet->replaceCards($request->validated('cards'));
 
             return $studySet;
@@ -75,81 +98,38 @@ class StudySetController extends Controller
         return Inertia::render('sets/Show', [
             'studySet' => $this->formatStudySet($studySet),
             'cards' => $this->formatCards($studySet),
+            'vocabulary' => $studySet->vocabularyWords->map(fn (VocabularyWord $word): array => [
+                'id' => $word->id,
+                'term' => $word->term,
+                'definition' => $word->definition,
+            ]),
             'testCount' => $studySet->testAttempts()->count(),
-            'lastScore' => $this->formatAttempt($studySet->testAttempts()->first()),
+            'lastScore' => StudyPages::formatAttempt($studySet->testAttempts()->first()),
         ]);
     }
 
     /**
-     * Show the results dashboard for a study set: scores over time, accuracy by
-     * question type, and the cards that are missed most.
+     * Show the results dashboard for a study set.
      */
     public function results(StudySet $studySet): Response
     {
         Gate::authorize('view', $studySet);
 
-        $attempts = $studySet->testAttempts()->with('answers')->get()->reverse()->values();
-        $answers = $attempts->flatMap(fn (TestAttempt $attempt) => $attempt->answers);
-        $percents = $attempts->map(fn (TestAttempt $attempt): int => $this->percent($attempt->correct_count, $attempt->question_count));
-
-        $byKind = collect(TestAttemptAnswer::KINDS)
-            ->map(fn (string $kind): array => [
-                'kind' => $kind,
-                'correct' => $answers->where('question_kind', $kind)->where('correct', true)->count(),
-                'total' => $answers->where('question_kind', $kind)->count(),
-            ])
-            ->filter(fn (array $row): bool => $row['total'] > 0)
-            ->values();
-
-        // Group by term, not card, because editing a set replaces its cards.
-        $cardsToReview = $answers
-            ->groupBy(fn (TestAttemptAnswer $answer): string => mb_strtolower(trim($answer->term)))
-            ->map(function ($termAnswers): array {
-                $latest = $termAnswers->last();
-
-                return [
-                    'term' => $latest->term,
-                    'definition' => $latest->definition,
-                    'asked' => $termAnswers->count(),
-                    'missed' => $termAnswers->where('correct', false)->count(),
-                    'last_correct' => $latest->correct,
-                ];
-            })
-            ->filter(fn (array $row): bool => $row['missed'] > 0)
-            ->sortBy([
-                fn (array $a, array $b): int => $b['missed'] / $b['asked'] <=> $a['missed'] / $a['asked'],
-                fn (array $a, array $b): int => $b['missed'] <=> $a['missed'],
-            ])
-            ->take(10)
-            ->values();
-
-        return Inertia::render('sets/Results', [
-            'studySet' => $this->formatStudySet($studySet),
-            'attempts' => $attempts->map(fn (TestAttempt $attempt): array => [
-                ...$this->formatAttempt($attempt),
-                'kinds' => $attempt->answers->pluck('question_kind')->unique()->values(),
-            ]),
-            'stats' => [
-                'tests_taken' => $attempts->count(),
-                'latest' => $percents->last(),
-                'best' => $percents->max(),
-                'average' => $percents->isEmpty() ? null : (int) round($percents->avg()),
-            ],
-            'byKind' => $byKind,
-            'cardsToReview' => $cardsToReview,
-        ]);
+        return $this->pages->results(StudyDeck::forSet($studySet));
     }
 
     /**
      * Show the form for editing a study set.
      */
-    public function edit(StudySet $studySet): Response
+    public function edit(Request $request, StudySet $studySet): Response
     {
         Gate::authorize('update', $studySet);
 
         return Inertia::render('sets/Edit', [
             'studySet' => $this->formatStudySet($studySet),
             'cards' => $this->formatCards($studySet),
+            'vocabularyWordIds' => $studySet->vocabularyWords()->pluck('vocabulary_words.id'),
+            'courses' => $this->courseOptions($request),
         ]);
     }
 
@@ -161,7 +141,8 @@ class StudySetController extends Controller
         Gate::authorize('update', $studySet);
 
         DB::transaction(function () use ($request, $studySet): void {
-            $studySet->update($request->safe()->only(['title', 'description']));
+            $studySet->update($request->safe()->only(['title', 'description', 'course_id', 'unit_id']));
+            $studySet->vocabularyWords()->sync($request->validated('vocabulary_word_ids') ?? []);
             $studySet->replaceCards($request->validated('cards'));
             $studySet->touch();
         });
@@ -186,43 +167,66 @@ class StudySetController extends Controller
     }
 
     /**
-     * Show the flashcards for a study set.
+     * Show the flashcards for a study set, with any vocabulary that it includes.
      */
-    public function flashcards(StudySet $studySet): Response
+    public function flashcards(StudySet $studySet): Response|RedirectResponse
     {
         Gate::authorize('view', $studySet);
 
-        return Inertia::render('sets/Flashcards', [
-            'studySet' => $this->formatStudySet($studySet),
-            'cards' => $this->formatCards($studySet),
-        ]);
+        return $this->pages->flashcards(StudyDeck::forSet($studySet));
     }
 
     /**
-     * Show a multiple-choice test for a study set.
+     * Show a practice test for a study set, with any vocabulary that it includes.
      */
-    public function test(StudySet $studySet): Response
+    public function test(StudySet $studySet): Response|RedirectResponse
     {
         Gate::authorize('view', $studySet);
 
-        return Inertia::render('sets/Test', [
-            'studySet' => $this->formatStudySet($studySet),
-            'cards' => $this->formatCards($studySet),
-        ]);
+        return $this->pages->test(StudyDeck::forSet($studySet));
     }
 
     /**
-     * Format a study set for the frontend.
+     * Format a study set for the frontend, with the course and unit that it belongs to.
      *
-     * @return array{id: int, title: string, description: string|null}
+     * @return array{id: int, title: string, description: string|null, course: array{id: int, name: string}|null, unit: array{id: int, name: string}|null}
      */
     private function formatStudySet(StudySet $studySet): array
     {
+        $studySet->loadMissing(['course', 'unit']);
+
         return [
             'id' => $studySet->id,
             'title' => $studySet->title,
             'description' => $studySet->description,
+            'course' => $studySet->course === null ? null : ['id' => $studySet->course->id, 'name' => $studySet->course->name],
+            'unit' => $studySet->unit === null ? null : ['id' => $studySet->unit->id, 'name' => $studySet->unit->name],
         ];
+    }
+
+    /**
+     * List the user's courses and their units for the course and unit menus.
+     *
+     * @return Collection<int, array{id: int, name: string, units: array<int, array{id: int, name: string}>, vocabulary: array<int, array{id: int, term: string, definition: string, unit_id: int|null}>}>
+     */
+    private function courseOptions(Request $request): Collection
+    {
+        return $request->user()
+            ->courses()
+            ->with(['units', 'vocabularyWords'])
+            ->orderBy('name')
+            ->get()
+            ->map(fn (Course $course): array => [
+                'id' => $course->id,
+                'name' => $course->name,
+                'units' => $course->units->map(fn (Unit $unit): array => ['id' => $unit->id, 'name' => $unit->name])->values()->all(),
+                'vocabulary' => $course->vocabularyWords->map(fn (VocabularyWord $word): array => [
+                    'id' => $word->id,
+                    'term' => $word->term,
+                    'definition' => $word->definition,
+                    'unit_id' => $word->unit_id,
+                ])->values()->all(),
+            ]);
     }
 
     /**
@@ -239,32 +243,5 @@ class StudySetController extends Controller
                 'definition' => $card->definition,
             ])
             ->all();
-    }
-
-    /**
-     * Turn a score into a whole percentage.
-     */
-    private function percent(int $correct, int $total): int
-    {
-        return $total === 0 ? 0 : (int) round($correct / $total * 100);
-    }
-
-    /**
-     * Format a test attempt for the frontend.
-     *
-     * @return array{id: int, correct_count: int, question_count: int, taken_at: string|null}|null
-     */
-    private function formatAttempt(?TestAttempt $testAttempt): ?array
-    {
-        if ($testAttempt === null) {
-            return null;
-        }
-
-        return [
-            'id' => $testAttempt->id,
-            'correct_count' => $testAttempt->correct_count,
-            'question_count' => $testAttempt->question_count,
-            'taken_at' => $testAttempt->created_at?->toIso8601String(),
-        ];
     }
 }

@@ -8,11 +8,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 
 /**
- * One question of a finished test, with a copy of the card's term and definition.
+ * One question of a finished test, with a copy of the card's or vocabulary word's term and definition.
  *
  * @property int $id
  * @property int $test_attempt_id
  * @property int|null $card_id
+ * @property int|null $vocabulary_word_id
  * @property string $term
  * @property string $definition
  * @property string $question_kind
@@ -20,7 +21,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['card_id', 'term', 'definition', 'question_kind', 'correct'])]
+#[Fillable(['card_id', 'vocabulary_word_id', 'term', 'definition', 'question_kind', 'correct'])]
 class TestAttemptAnswer extends Model
 {
     /**

@@ -1,5 +1,5 @@
 import { shuffle } from '@/lib/study';
-import type { StudyCard } from '@/types';
+import type { DeckCard } from '@/types';
 
 export type AnswerSide = 'term' | 'definition';
 
@@ -26,7 +26,7 @@ export const matchingGroupSize = 5;
 
 type BaseQuestion = {
     key: string;
-    card: StudyCard;
+    card: DeckCard;
     prompt: string;
     correctAnswer: string;
 };
@@ -86,11 +86,11 @@ export type TestOptions = {
     mix: QuestionMix;
 };
 
-function answerFor(card: StudyCard, side: AnswerSide): string {
+function answerFor(card: DeckCard, side: AnswerSide): string {
     return side === 'term' ? card.term : card.definition;
 }
 
-function promptFor(card: StudyCard, side: AnswerSide): string {
+function promptFor(card: DeckCard, side: AnswerSide): string {
     return side === 'term' ? card.definition : card.term;
 }
 
@@ -98,7 +98,7 @@ function promptFor(card: StudyCard, side: AnswerSide): string {
  * Pick up to `count` different answers from the set that are not `exclude`.
  */
 function otherAnswers(
-    allCards: readonly StudyCard[],
+    allCards: readonly DeckCard[],
     side: AnswerSide,
     exclude: readonly string[],
     count: number,
@@ -191,15 +191,15 @@ export function assignKinds(
  * Build a test from cards. `allCards` supplies the wrong answers.
  */
 export function buildQuestions(
-    cards: readonly StudyCard[],
-    allCards: readonly StudyCard[],
+    cards: readonly DeckCard[],
+    allCards: readonly DeckCard[],
     options: TestOptions,
 ): Question[] {
     const side = options.answerSide;
     const shuffled = shuffle(cards);
     const kinds = assignKinds(shuffled.length, options.mix);
     const questions: Question[] = [];
-    const matchingCards: StudyCard[] = [];
+    const matchingCards: DeckCard[] = [];
 
     shuffled.forEach((card, index) => {
         const kind = kinds[index];

@@ -20,22 +20,21 @@ import {
     DialogTrigger,
 } from '@/components/ui/dialog';
 import { scorePercent } from '@/lib/study';
-import { dashboard } from '@/routes';
-import { destroy, edit, flashcards, results, show, test } from '@/routes/sets';
+import { destroy, edit, flashcards, results, test } from '@/routes/sets';
 import type { StudyCard, StudySet, TestAttempt } from '@/types';
+import { setCrumbs } from '@/lib/breadcrumbs';
+import { show as showCourse } from '@/routes/courses';
 
 const props = defineProps<{
     studySet: StudySet;
     cards: StudyCard[];
+    vocabulary: StudyCard[];
     testCount: number;
     lastScore: TestAttempt | null;
 }>();
 
 setLayoutProps({
-    breadcrumbs: [
-        { title: 'My sets', href: dashboard() },
-        { title: props.studySet.title, href: show(props.studySet.id) },
-    ],
+    breadcrumbs: setCrumbs(props.studySet),
 });
 </script>
 
@@ -44,10 +43,22 @@ setLayoutProps({
 
     <div class="mx-auto flex w-full max-w-4xl flex-col gap-8 p-4 md:p-6">
         <div class="flex flex-wrap items-start justify-between gap-4">
-            <Heading
-                :title="studySet.title"
-                :description="studySet.description ?? undefined"
-            />
+            <div class="grid gap-2">
+                <Link
+                    v-if="studySet.course"
+                    :href="showCourse(studySet.course.id)"
+                    class="text-sm text-muted-foreground hover:text-foreground"
+                >
+                    {{ studySet.course.name
+                    }}<template v-if="studySet.unit">
+                        · {{ studySet.unit.name }}</template
+                    >
+                </Link>
+                <Heading
+                    :title="studySet.title"
+                    :description="studySet.description ?? undefined"
+                />
+            </div>
             <div class="flex items-center gap-2">
                 <Button variant="outline" size="icon" as-child>
                     <Link :href="edit(studySet.id)" aria-label="Edit set">
@@ -154,6 +165,32 @@ setLayoutProps({
                     <span class="font-medium">{{ card.term }}</span>
                     <span class="text-muted-foreground">{{
                         card.definition
+                    }}</span>
+                </li>
+            </ul>
+        </section>
+
+        <section v-if="vocabulary.length" class="grid gap-3">
+            <div>
+                <h2 class="text-lg font-semibold">
+                    Vocabulary from {{ studySet.course?.name }} ({{
+                        vocabulary.length
+                    }})
+                </h2>
+                <p class="text-sm text-muted-foreground">
+                    Flashcards and tests for this set include these words. Edit
+                    the set to change which words it includes.
+                </p>
+            </div>
+            <ul class="grid gap-2">
+                <li
+                    v-for="word in vocabulary"
+                    :key="word.id"
+                    class="grid gap-2 rounded-xl border bg-card p-4 md:grid-cols-[1fr_2fr] md:gap-6"
+                >
+                    <span class="font-medium">{{ word.term }}</span>
+                    <span class="text-muted-foreground">{{
+                        word.definition
                     }}</span>
                 </li>
             </ul>

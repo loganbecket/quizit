@@ -7,22 +7,31 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
  * @property int $user_id
+ * @property int|null $course_id
+ * @property int|null $unit_id
  * @property string $title
  * @property string|null $description
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['title', 'description'])]
+#[Fillable(['title', 'description', 'course_id', 'unit_id'])]
 class StudySet extends Model
 {
     /** @use HasFactory<StudySetFactory> */
     use HasFactory;
+
+    protected static function booted(): void
+    {
+        static::deleting(fn (StudySet $studySet) => $studySet->testAttempts()->delete());
+    }
 
     /**
      * Get the user who owns the set.
@@ -32,6 +41,26 @@ class StudySet extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /**
+     * Get the course that the set belongs to, if any.
+     *
+     * @return BelongsTo<Course, $this>
+     */
+    public function course(): BelongsTo
+    {
+        return $this->belongsTo(Course::class);
+    }
+
+    /**
+     * Get the unit that the set belongs to, if any.
+     *
+     * @return BelongsTo<Unit, $this>
+     */
+    public function unit(): BelongsTo
+    {
+        return $this->belongsTo(Unit::class);
     }
 
     /**
@@ -45,13 +74,23 @@ class StudySet extends Model
     }
 
     /**
+     * Get the words from the course's vocabulary that the set includes.
+     *
+     * @return BelongsToMany<VocabularyWord, $this>
+     */
+    public function vocabularyWords(): BelongsToMany
+    {
+        return $this->belongsToMany(VocabularyWord::class)->orderBy('vocabulary_words.id');
+    }
+
+    /**
      * Get the set's test attempts, newest first.
      *
-     * @return HasMany<TestAttempt, $this>
+     * @return MorphMany<TestAttempt, $this>
      */
-    public function testAttempts(): HasMany
+    public function testAttempts(): MorphMany
     {
-        return $this->hasMany(TestAttempt::class)->latest()->latest('id');
+        return $this->morphMany(TestAttempt::class, 'testable')->latest()->latest('id');
     }
 
     /**

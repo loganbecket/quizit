@@ -2,7 +2,11 @@
 
 namespace App\Providers;
 
+use App\Models\Course;
+use App\Models\CourseTest;
+use App\Models\StudySet;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\ServiceProvider;
@@ -24,6 +28,12 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+
+        Relation::morphMap([
+            'study_set' => StudySet::class,
+            'course_test' => CourseTest::class,
+            'course' => Course::class,
+        ]);
     }
 
     /**

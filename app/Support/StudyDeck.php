@@ -1,0 +1,204 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\Course;
+use App\Models\CourseTest;
+use App\Models\StudySet;
+use App\Models\TestAttempt;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Illuminate\Support\Collection;
+
+/**
+ * Something that you can study and test yourself on: a set, a course's vocabulary, or a
+ * saved course test. It knows its terms, where its test history goes, and the pages
+ * that belong to it.
+ */
+final class StudyDeck
+{
+    /**
+     * @param  Collection<string, DeckItem>  $items
+     * @param  list<array{title: string, href: string}>  $breadcrumbs
+     * @param  array{home: string, flashcards: string, test: string, results: string, attempts: string, grade: string}  $urls
+     */
+    private function __construct(
+        public readonly StudySet|Course|CourseTest $testable,
+        public readonly string $kind,
+        public readonly string $title,
+        public readonly Collection $items,
+        public readonly array $breadcrumbs,
+        public readonly array $urls,
+    ) {}
+
+    public static function forSet(StudySet $studySet): self
+    {
+        $studySet->loadMissing(['course', 'cards', 'vocabularyWords']);
+
+        $breadcrumbs = [self::libraryCrumb()];
+
+        if ($studySet->course !== null) {
+            $breadcrumbs[] = ['title' => $studySet->course->name, 'href' => route('courses.show', $studySet->course, false)];
+        }
+
+        $breadcrumbs[] = ['title' => $studySet->title, 'href' => route('sets.show', $studySet, false)];
+
+        return new self(
+            $studySet,
+            'set',
+            $studySet->title,
+            self::keyed([...$studySet->cards->map(DeckItem::fromCard(...)), ...$studySet->vocabularyWords->map(DeckItem::fromWord(...))]),
+            $breadcrumbs,
+            [
+                'home' => route('sets.show', $studySet, false),
+                'flashcards' => route('sets.flashcards', $studySet, false),
+                'test' => route('sets.test', $studySet, false),
+                'results' => route('sets.results', $studySet, false),
+                'attempts' => route('sets.test-attempts.store', $studySet, false),
+                'grade' => route('sets.written-answers.grade', $studySet, false),
+            ],
+        );
+    }
+
+    public static function forVocabulary(Course $course): self
+    {
+        return new self(
+            $course,
+            'vocabulary',
+            __(':course vocabulary', ['course' => $course->name]),
+            self::keyed($course->vocabularyWords()->get()->map(DeckItem::fromWord(...))->all()),
+            [
+                self::libraryCrumb(),
+                ['title' => $course->name, 'href' => route('courses.show', $course, false)],
+                ['title' => __('Vocabulary'), 'href' => route('vocabulary.index', $course, false)],
+            ],
+            [
+                'home' => route('vocabulary.index', $course, false),
+                'flashcards' => route('vocabulary.flashcards', $course, false),
+                'test' => route('vocabulary.test', $course, false),
+                'results' => route('vocabulary.results', $course, false),
+                'attempts' => route('vocabulary.test-attempts.store', $course, false),
+                'grade' => route('vocabulary.written-answers.grade', $course, false),
+            ],
+        );
+    }
+
+    public static function forCourseTest(CourseTest $courseTest): self
+    {
+        $course = $courseTest->course;
+
+        return new self(
+            $courseTest,
+            'course_test',
+            $courseTest->name,
+            self::keyed(self::resolveSelection($course, $courseTest->normalizedSelection())),
+            [
+                self::libraryCrumb(),
+                ['title' => $course->name, 'href' => route('courses.show', $course, false)],
+                ['title' => $courseTest->name, 'href' => route('course-tests.show', $courseTest, false)],
+            ],
+            [
+                'home' => route('course-tests.show', $courseTest, false),
+                'flashcards' => route('course-tests.flashcards', $courseTest, false),
+                'test' => route('course-tests.test', $courseTest, false),
+                'results' => route('course-tests.show', $courseTest, false),
+                'attempts' => route('course-tests.test-attempts.store', $courseTest, false),
+                'grade' => route('course-tests.written-answers.grade', $courseTest, false),
+            ],
+        );
+    }
+
+    /**
+     * Find the terms that a course test's selection covers. Whole units and "everything"
+     * are read now, so they include content that was added after the test was saved.
+     *
+     * @param  array{all: bool, units: list<int>, sets: list<int>, vocabulary_units: list<int>, vocabulary_without_unit: bool}  $selection
+     * @return list<DeckItem>
+     */
+    public static function resolveSelection(Course $course, array $selection): array
+    {
+        $sets = $course->studySets()
+            ->with(['cards', 'vocabularyWords'])
+            ->unless($selection['all'], fn (Builder $query) => $query->where(fn (Builder $query) => $query
+                ->whereIn('unit_id', $selection['units'])
+                ->orWhereIn('id', $selection['sets'])))
+            ->orderBy('id')
+            ->get();
+
+        $words = $course->vocabularyWords()
+            ->unless($selection['all'], fn (Builder $query) => $query->where(fn (Builder $query) => $query
+                ->whereIn('unit_id', [...$selection['units'], ...$selection['vocabulary_units']])
+                ->when($selection['vocabulary_without_unit'], fn (Builder $query) => $query->orWhereNull('unit_id'))))
+            ->get();
+
+        $items = [];
+
+        foreach ($sets as $studySet) {
+            array_push($items, ...$studySet->cards->map(DeckItem::fromCard(...)), ...$studySet->vocabularyWords->map(DeckItem::fromWord(...)));
+        }
+
+        array_push($items, ...$words->map(DeckItem::fromWord(...)));
+
+        return $items;
+    }
+
+    /**
+     * Get where the deck's test history is stored.
+     *
+     * @return MorphMany<TestAttempt, StudySet>|MorphMany<TestAttempt, Course>|MorphMany<TestAttempt, CourseTest>
+     */
+    public function testAttempts(): MorphMany
+    {
+        return $this->testable->testAttempts();
+    }
+
+    public function find(string $key): ?DeckItem
+    {
+        return $this->items->get($key);
+    }
+
+    /**
+     * Describe the deck for the frontend.
+     *
+     * @return array{kind: string, title: string, breadcrumbs: list<array{title: string, href: string}>, urls: array<string, string>}
+     */
+    public function info(): array
+    {
+        return [
+            'kind' => $this->kind,
+            'title' => $this->title,
+            'breadcrumbs' => $this->breadcrumbs,
+            'urls' => $this->urls,
+        ];
+    }
+
+    /**
+     * Get the deck's terms for the frontend.
+     *
+     * @return list<array{id: string, term: string, definition: string}>
+     */
+    public function cards(): array
+    {
+        return array_values($this->items->map(fn (DeckItem $item): array => $item->toArray())->all());
+    }
+
+    /**
+     * Key the items and drop repeats, such as a word that a set includes and that the
+     * test also selects on its own.
+     *
+     * @param  iterable<DeckItem>  $items
+     * @return Collection<string, DeckItem>
+     */
+    private static function keyed(iterable $items): Collection
+    {
+        return collect($items)->keyBy(fn (DeckItem $item): string => $item->key);
+    }
+
+    /**
+     * @return array{title: string, href: string}
+     */
+    private static function libraryCrumb(): array
+    {
+        return ['title' => __('Library'), 'href' => route('dashboard', absolute: false)];
+    }
+}

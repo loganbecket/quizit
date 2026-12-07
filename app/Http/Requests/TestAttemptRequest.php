@@ -19,7 +19,7 @@ class TestAttemptRequest extends FormRequest
     {
         return [
             'answers' => ['required', 'array', 'min:1', 'max:1000'],
-            'answers.*.card_id' => ['required', 'integer'],
+            'answers.*.item' => ['required', 'string', 'max:20'],
             'answers.*.kind' => ['required', Rule::in(TestAttemptAnswer::KINDS)],
             'answers.*.correct' => ['required', 'boolean'],
         ];
@@ -28,12 +28,12 @@ class TestAttemptRequest extends FormRequest
     /**
      * Get the validated answers with their values normalized.
      *
-     * @return Collection<int, array{card_id: int, kind: string, correct: bool}>
+     * @return Collection<int, array{item: string, kind: string, correct: bool}>
      */
     public function answers(): Collection
     {
         return $this->safe()->collect('answers')->values()->map(fn (mixed $answer): array => [
-            'card_id' => (int) data_get($answer, 'card_id'),
+            'item' => (string) data_get($answer, 'item'),
             'kind' => (string) data_get($answer, 'kind'),
             'correct' => filter_var(data_get($answer, 'correct'), FILTER_VALIDATE_BOOLEAN),
         ]);

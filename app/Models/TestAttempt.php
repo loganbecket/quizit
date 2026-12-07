@@ -8,11 +8,13 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
- * @property int $study_set_id
+ * @property string $testable_type
+ * @property int $testable_id
  * @property int $user_id
  * @property int $correct_count
  * @property int $question_count
@@ -26,13 +28,13 @@ class TestAttempt extends Model
     use HasFactory;
 
     /**
-     * Get the set that was tested.
+     * Get what was tested: a set, a saved course test, or a course's vocabulary.
      *
-     * @return BelongsTo<StudySet, $this>
+     * @return MorphTo<Model, $this>
      */
-    public function studySet(): BelongsTo
+    public function testable(): MorphTo
     {
-        return $this->belongsTo(StudySet::class);
+        return $this->morphTo();
     }
 
     /**

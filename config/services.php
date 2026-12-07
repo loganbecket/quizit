@@ -28,6 +28,10 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    'feature_requests' => [
+        'to' => env('FEATURE_REQUESTS_TO', 'logan@loganbecket.com'),
+    ],
+
     'answer_grader' => [
         'enabled' => (bool) env('ANSWER_GRADER_ENABLED', true),
         'model' => env('ANSWER_GRADER_MODEL', 'qwen3:4b-instruct-2507-q4_K_M'),

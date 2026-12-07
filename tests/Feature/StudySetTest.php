@@ -15,12 +15,12 @@ test('guests are redirected to the login page', function () {
 test('the dashboard lists only the user\'s own sets with their card count and last score', function () {
     $user = User::factory()->create();
     $studySet = StudySet::factory()->for($user)->has(Card::factory()->count(3))->create();
-    TestAttempt::factory()->for($studySet)->for($user)->create([
+    TestAttempt::factory()->for($studySet, 'testable')->for($user)->create([
         'correct_count' => 1,
         'question_count' => 3,
         'created_at' => now()->subDay(),
     ]);
-    TestAttempt::factory()->for($studySet)->for($user)->create(['correct_count' => 3, 'question_count' => 3]);
+    TestAttempt::factory()->for($studySet, 'testable')->for($user)->create(['correct_count' => 3, 'question_count' => 3]);
     StudySet::factory()->create();
 
     $this->actingAs($user)
@@ -116,14 +116,15 @@ test('the study pages show the set\'s cards', function (string $routeName, strin
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component($component)
-            ->where('studySet.id', $studySet->id)
+            ->when(str_starts_with($component, 'sets/'), fn (Assert $page) => $page->where('studySet.id', $studySet->id))
+            ->when(str_starts_with($component, 'study/'), fn (Assert $page) => $page->where('deck.urls.home', route('sets.show', $studySet, false)))
             ->has('cards', 4)
         );
 })->with([
     'set page' => ['sets.show', 'sets/Show'],
     'edit page' => ['sets.edit', 'sets/Edit'],
-    'flashcards' => ['sets.flashcards', 'sets/Flashcards'],
-    'test' => ['sets.test', 'sets/Test'],
+    'flashcards' => ['sets.flashcards', 'study/Flashcards'],
+    'test' => ['sets.test', 'study/Test'],
 ]);
 
 test('users cannot see or change another user\'s set', function (string $method, string $routeName) {

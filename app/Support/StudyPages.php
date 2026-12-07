@@ -1,0 +1,238 @@
+<?php
+
+namespace App\Support;
+
+use App\Ai\Agents\WrittenAnswerGrader;
+use App\Http\Requests\GradeWrittenAnswersRequest;
+use App\Http\Requests\TestAttemptRequest;
+use App\Models\TestAttempt;
+use App\Models\TestAttemptAnswer;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Inertia\Inertia;
+use Inertia\Response;
+use Throwable;
+use UnexpectedValueException;
+
+/**
+ * The study pages and actions that every deck shares: flashcards, the practice test,
+ * grading typed answers, recording a finished test, and the results dashboard.
+ */
+class StudyPages
+{
+    public function flashcards(StudyDeck $deck): Response|RedirectResponse
+    {
+        if ($deck->items->isEmpty()) {
+            Inertia::flash('toast', ['type' => 'error', 'message' => __('There is nothing to study here yet.')]);
+
+            return redirect($deck->urls['home']);
+        }
+
+        return Inertia::render('study/Flashcards', [
+            'deck' => $deck->info(),
+            'cards' => $deck->cards(),
+        ]);
+    }
+
+    /**
+     * Show the practice test. A test needs at least two terms, so a smaller deck
+     * goes back to its home page with a message.
+     */
+    public function test(StudyDeck $deck): Response|RedirectResponse
+    {
+        if ($deck->items->count() < 2) {
+            Inertia::flash('toast', ['type' => 'error', 'message' => __('Add at least two terms before taking a test.')]);
+
+            return redirect($deck->urls['home']);
+        }
+
+        return Inertia::render('study/Test', [
+            'deck' => $deck->info(),
+            'cards' => $deck->cards(),
+        ]);
+    }
+
+    public function results(StudyDeck $deck): Response
+    {
+        return Inertia::render('study/Results', [
+            'deck' => $deck->info(),
+            ...$this->resultsData($deck),
+        ]);
+    }
+
+    /**
+     * Build the results dashboard: scores over time, accuracy by question type, and the
+     * terms that are missed most.
+     *
+     * @return array<string, mixed>
+     */
+    public function resultsData(StudyDeck $deck): array
+    {
+        $attempts = $deck->testAttempts()->with('answers')->get()->reverse()->values();
+        $answers = $attempts->flatMap(fn (TestAttempt $attempt) => $attempt->answers);
+        $percents = $attempts->map(fn (TestAttempt $attempt): int => self::percent($attempt->correct_count, $attempt->question_count));
+
+        $byKind = collect(TestAttemptAnswer::KINDS)
+            ->map(fn (string $kind): array => [
+                'kind' => $kind,
+                'correct' => $answers->where('question_kind', $kind)->where('correct', true)->count(),
+                'total' => $answers->where('question_kind', $kind)->count(),
+            ])
+            ->filter(fn (array $row): bool => $row['total'] > 0)
+            ->values();
+
+        // Group by term, not card, because editing a set replaces its cards.
+        $cardsToReview = $answers
+            ->groupBy(fn (TestAttemptAnswer $answer): string => mb_strtolower(trim($answer->term)))
+            ->map(function ($termAnswers): array {
+                $latest = $termAnswers->last();
+
+                return [
+                    'term' => $latest->term,
+                    'definition' => $latest->definition,
+                    'asked' => $termAnswers->count(),
+                    'missed' => $termAnswers->where('correct', false)->count(),
+                    'last_correct' => $latest->correct,
+                ];
+            })
+            ->filter(fn (array $row): bool => $row['missed'] > 0)
+            ->sortBy([
+                fn (array $a, array $b): int => $b['missed'] / $b['asked'] <=> $a['missed'] / $a['asked'],
+                fn (array $a, array $b): int => $b['missed'] <=> $a['missed'],
+            ])
+            ->take(10)
+            ->values();
+
+        return [
+            'attempts' => $attempts->map(fn (TestAttempt $attempt): array => [
+                ...self::formatAttempt($attempt),
+                'kinds' => $attempt->answers->pluck('question_kind')->unique()->values(),
+            ]),
+            'stats' => [
+                'tests_taken' => $attempts->count(),
+                'latest' => $percents->last(),
+                'best' => $percents->max(),
+                'average' => $percents->isEmpty() ? null : (int) round($percents->avg()),
+            ],
+            'byKind' => $byKind,
+            'cardsToReview' => $cardsToReview,
+        ];
+    }
+
+    /**
+     * Record a finished test: its score and the result of each question.
+     */
+    public function storeAttempt(TestAttemptRequest $request, StudyDeck $deck): RedirectResponse
+    {
+        $answers = $request->answers();
+
+        abort_if(
+            $answers->contains(fn (array $answer): bool => $deck->find($answer['item']) === null),
+            422,
+            'An answer does not belong to this test.',
+        );
+
+        DB::transaction(function () use ($request, $deck, $answers): void {
+            $testAttempt = $deck->testAttempts()->make([
+                'question_count' => $answers->count(),
+                'correct_count' => $answers->where('correct', true)->count(),
+            ]);
+            $testAttempt->user()->associate($request->user());
+            $testAttempt->save();
+
+            $testAttempt->answers()->createMany($answers->map(function (array $answer) use ($deck): array {
+                /** @var DeckItem $item */
+                $item = $deck->find($answer['item']);
+
+                return [
+                    'card_id' => $item->cardId,
+                    'vocabulary_word_id' => $item->vocabularyWordId,
+                    'term' => $item->term,
+                    'definition' => $item->definition,
+                    'question_kind' => $answer['kind'],
+                    'correct' => $answer['correct'],
+                ];
+            })->all());
+        });
+
+        return back();
+    }
+
+    /**
+     * Check typed answers with the local model, allowing for typos and different wording.
+     * The answer key comes from the deck, not from the browser. When the model is
+     * unavailable, the response says so and the test falls back to exact matching.
+     */
+    public function grade(GradeWrittenAnswersRequest $request, StudyDeck $deck): JsonResponse
+    {
+        if (! config('services.answer_grader.enabled')) {
+            return response()->json(['graded' => false]);
+        }
+
+        $answerSide = $request->validated('answer_side');
+        $items = [];
+
+        foreach ($request->validated('answers') as $index => $answer) {
+            $item = $deck->find((string) $answer['item']);
+            abort_if($item === null, 422, 'An answer does not belong to this test.');
+
+            $items[] = [
+                'n' => $index + 1,
+                'question' => $answerSide === 'term' ? $item->definition : $item->term,
+                'answer_key' => $answerSide === 'term' ? $item->term : $item->definition,
+                'student_answer' => $answer['answer'],
+            ];
+        }
+
+        try {
+            $response = (new WrittenAnswerGrader)->prompt(
+                json_encode($items, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+                model: config('services.answer_grader.model'),
+            );
+
+            $results = $response['correct'] ?? null;
+
+            if (! is_array($results) || count($results) !== count($items)) {
+                throw new UnexpectedValueException('The grader returned '.json_encode($results).' for '.count($items).' answers.');
+            }
+        } catch (Throwable $exception) {
+            Log::warning('Written answer grading failed.', ['message' => $exception->getMessage()]);
+
+            return response()->json(['graded' => false]);
+        }
+
+        return response()->json([
+            'graded' => true,
+            'results' => array_map(fn (mixed $result): bool => $result === true, array_values($results)),
+        ]);
+    }
+
+    /**
+     * Turn a score into a whole percentage.
+     */
+    public static function percent(int $correct, int $total): int
+    {
+        return $total === 0 ? 0 : (int) round($correct / $total * 100);
+    }
+
+    /**
+     * Format a test attempt for the frontend.
+     *
+     * @return ($testAttempt is null ? null : array{id: int, correct_count: int, question_count: int, taken_at: string|null})
+     */
+    public static function formatAttempt(?TestAttempt $testAttempt): ?array
+    {
+        if ($testAttempt === null) {
+            return null;
+        }
+
+        return [
+            'id' => $testAttempt->id,
+            'correct_count' => $testAttempt->correct_count,
+            'question_count' => $testAttempt->question_count,
+            'taken_at' => $testAttempt->created_at?->toIso8601String(),
+        ];
+    }
+}

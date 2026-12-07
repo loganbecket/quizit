@@ -26,7 +26,7 @@ function recordTest(StudySet $studySet, array $results, string $kind = 'multiple
 
     return test()->post(route('sets.test-attempts.store', $studySet), [
         'answers' => collect($results)->map(fn (bool $correct, string $term) => [
-            'card_id' => $cards[$term]->id,
+            'item' => 'c'.$cards[$term]->id,
             'kind' => $kind,
             'correct' => $correct,
         ])->values()->all(),
@@ -72,8 +72,8 @@ test('a test needs valid answers', function (array $answers) {
     expect($studySet->testAttempts()->count())->toBe(0);
 })->with([
     'no answers' => [[]],
-    'unknown kind' => [[['card_id' => 1, 'kind' => 'essay', 'correct' => true]]],
-    'missing result' => [[['card_id' => 1, 'kind' => 'written']]],
+    'unknown kind' => [[['item' => 'c1', 'kind' => 'essay', 'correct' => true]]],
+    'missing result' => [[['item' => 'c1', 'kind' => 'written']]],
 ]);
 
 test('answers must belong to the set', function () {
@@ -83,7 +83,7 @@ test('answers must belong to the set', function () {
 
     $this->actingAs($user)
         ->post(route('sets.test-attempts.store', $studySet), [
-            'answers' => [['card_id' => $otherCard->id, 'kind' => 'written', 'correct' => true]],
+            'answers' => [['item' => 'c'.$otherCard->id, 'kind' => 'written', 'correct' => true]],
         ])
         ->assertUnprocessable();
 
@@ -111,7 +111,7 @@ test('the results page summarizes scores, question types, and missed cards', fun
     $this->get(route('sets.results', $studySet))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->component('sets/Results')
+            ->component('study/Results')
             ->has('attempts', 2)
             ->where('attempts.0.correct_count', 2)
             ->where('attempts.1.correct_count', 3)

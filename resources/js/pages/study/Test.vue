@@ -21,24 +21,27 @@ import type {
     QuestionKind,
     QuestionMix,
 } from '@/lib/testQuestions';
-import { dashboard } from '@/routes';
-import { show, test } from '@/routes/sets';
-import { store as storeTestAttempt } from '@/routes/sets/test-attempts';
-import { grade as gradeWrittenAnswers } from '@/routes/sets/written-answers';
-import type { StudyCard, StudySet } from '@/types';
+import { deckCrumbs } from '@/lib/breadcrumbs';
+import type { DeckCard, DeckInfo } from '@/types';
 
 const props = defineProps<{
-    studySet: StudySet;
-    cards: StudyCard[];
+    deck: DeckInfo;
+    cards: DeckCard[];
 }>();
 
 setLayoutProps({
-    breadcrumbs: [
-        { title: 'My sets', href: dashboard() },
-        { title: props.studySet.title, href: show(props.studySet.id) },
-        { title: 'Practice test', href: test(props.studySet.id) },
-    ],
+    breadcrumbs: deckCrumbs(props.deck, {
+        title:
+            props.deck.kind === 'course_test' ? 'Take test' : 'Practice test',
+        href: props.deck.urls.test,
+    }),
 });
+
+const backLabel = {
+    set: 'Back to set',
+    vocabulary: 'Back to vocabulary',
+    course_test: 'Back to test results',
+}[props.deck.kind];
 
 const settingsKey = 'quizit.test-settings';
 const allKinds = questionKinds.map(({ kind }) => kind);
@@ -215,7 +218,7 @@ function countLabel(count: number): string {
     return `${count} ${count === 1 ? 'question' : 'questions'}`;
 }
 
-function startTest(cards: StudyCard[], limit: number): void {
+function startTest(cards: DeckCard[], limit: number): void {
     questions.value = buildQuestions(
         shuffle(cards).slice(0, limit),
         props.cards,
@@ -268,24 +271,21 @@ async function gradeTypedAnswers(): Promise<void> {
     }
 
     try {
-        const response = await fetch(
-            gradeWrittenAnswers(props.studySet.id).url,
-            {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    Accept: 'application/json',
-                    'X-XSRF-TOKEN': xsrfToken(),
-                },
-                body: JSON.stringify({
-                    answer_side: answerSide.value,
-                    answers: toCheck.map((question) => ({
-                        card_id: question.card.id,
-                        answer: answers.value[question.key],
-                    })),
-                }),
+        const response = await fetch(props.deck.urls.grade, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                Accept: 'application/json',
+                'X-XSRF-TOKEN': xsrfToken(),
             },
-        );
+            body: JSON.stringify({
+                answer_side: answerSide.value,
+                answers: toCheck.map((question) => ({
+                    item: question.card.id,
+                    answer: answers.value[question.key],
+                })),
+            }),
+        });
         const result: { graded: boolean; results?: boolean[] } = response.ok
             ? await response.json()
             : { graded: false };
@@ -314,10 +314,10 @@ async function submitTest(): Promise<void> {
     window.scrollTo({ top: 0, behavior: 'smooth' });
 
     router.post(
-        storeTestAttempt(props.studySet.id).url,
+        props.deck.urls.attempts,
         {
             answers: questions.value.map((question) => ({
-                card_id: question.card.id,
+                item: question.card.id,
                 kind: question.kind,
                 correct: isRight(question),
             })),
@@ -378,11 +378,11 @@ function isSkipped(question: Question): boolean {
 </script>
 
 <template>
-    <Head :title="`Practice test: ${studySet.title}`" />
+    <Head :title="`Test: ${deck.title}`" />
 
     <div class="mx-auto flex w-full max-w-3xl flex-col gap-6 p-4 md:p-6">
         <h1 class="text-xl font-semibold tracking-tight">
-            {{ studySet.title }}
+            {{ deck.title }}
         </h1>
 
         <div
@@ -541,7 +541,7 @@ function isSkipped(question: Question): boolean {
                         Change settings
                     </Button>
                     <Button variant="ghost" as-child>
-                        <Link :href="show(studySet.id)">Back to set</Link>
+                        <Link :href="deck.urls.home">{{ backLabel }}</Link>
                     </Button>
                 </div>
             </div>

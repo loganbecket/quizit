@@ -2,17 +2,21 @@
 import { Head } from '@inertiajs/vue3';
 import Heading from '@/components/Heading.vue';
 import StudySetForm from '@/components/StudySetForm.vue';
-import { dashboard } from '@/routes';
+import { libraryCrumb } from '@/lib/breadcrumbs';
 import { create } from '@/routes/sets';
+import type { CourseOption } from '@/types';
 
 defineOptions({
     layout: {
-        breadcrumbs: [
-            { title: 'My sets', href: dashboard() },
-            { title: 'New set', href: create() },
-        ],
+        breadcrumbs: [libraryCrumb, { title: 'New set', href: create() }],
     },
 });
+
+defineProps<{
+    courses: CourseOption[];
+    courseId: number | null;
+    unitId: number | null;
+}>();
 </script>
 
 <template>
@@ -23,6 +27,10 @@ defineOptions({
             title="Create a new set"
             description="Type your cards, or paste a list to import them all at once."
         />
-        <StudySetForm />
+        <StudySetForm
+            :courses="courses"
+            :course-id="courseId"
+            :unit-id="unitId"
+        />
     </div>
 </template>

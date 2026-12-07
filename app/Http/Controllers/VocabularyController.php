@@ -1,0 +1,119 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Requests\VocabularyRequest;
+use App\Http\Requests\VocabularyWordRequest;
+use App\Models\Course;
+use App\Models\Unit;
+use App\Models\VocabularyWord;
+use App\Support\StudyDeck;
+use App\Support\StudyPages;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Gate;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class VocabularyController extends Controller
+{
+    public function __construct(private StudyPages $pages) {}
+
+    /**
+     * Show a course's vocabulary list, where words are added, edited, and reviewed.
+     */
+    public function index(Course $course): Response
+    {
+        Gate::authorize('view', $course);
+
+        return Inertia::render('courses/Vocabulary', [
+            'course' => ['id' => $course->id, 'name' => $course->name],
+            'units' => $course->units()->get()->map(fn (Unit $unit): array => ['id' => $unit->id, 'name' => $unit->name]),
+            'words' => $course->vocabularyWords()->withCount('studySets')->get()->map(fn (VocabularyWord $word): array => [
+                'id' => $word->id,
+                'term' => $word->term,
+                'definition' => $word->definition,
+                'unit_id' => $word->unit_id,
+                'sets_count' => (int) $word->study_sets_count,
+            ]),
+            'testCount' => $course->testAttempts()->count(),
+            'lastScore' => StudyPages::formatAttempt($course->testAttempts()->first()),
+        ]);
+    }
+
+    /**
+     * Add one or more words to a course's vocabulary.
+     */
+    public function store(VocabularyRequest $request, Course $course): RedirectResponse
+    {
+        Gate::authorize('update', $course);
+
+        $unitId = $request->validated('unit_id');
+        /** @var list<array{term: string, definition: string}> $validated */
+        $validated = $request->validated('words');
+        $words = collect($validated)->map(fn (array $word): array => [
+            'term' => trim($word['term']),
+            'definition' => trim($word['definition']),
+            'unit_id' => $unitId,
+        ]);
+
+        $course->vocabularyWords()->createMany($words->all());
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => trans_choice('Added :count word.|Added :count words.', $words->count(), ['count' => $words->count()])]);
+
+        return back();
+    }
+
+    /**
+     * Change a vocabulary word or the unit that it belongs to.
+     */
+    public function update(VocabularyWordRequest $request, VocabularyWord $vocabularyWord): RedirectResponse
+    {
+        Gate::authorize('update', $vocabularyWord->course);
+
+        $vocabularyWord->update($request->validated());
+
+        return back();
+    }
+
+    /**
+     * Delete a vocabulary word. Sets that included it no longer do.
+     */
+    public function destroy(VocabularyWord $vocabularyWord): RedirectResponse
+    {
+        Gate::authorize('update', $vocabularyWord->course);
+
+        $vocabularyWord->delete();
+
+        return back();
+    }
+
+    /**
+     * Show flashcards for a course's vocabulary.
+     */
+    public function flashcards(Course $course): Response|RedirectResponse
+    {
+        Gate::authorize('view', $course);
+
+        return $this->pages->flashcards(StudyDeck::forVocabulary($course));
+    }
+
+    /**
+     * Show a practice test on a course's vocabulary.
+     */
+    public function test(Course $course): Response|RedirectResponse
+    {
+        Gate::authorize('view', $course);
+
+        return $this->pages->test(StudyDeck::forVocabulary($course));
+    }
+
+    /**
+     * Show the results of the practice tests on a course's vocabulary.
+     */
+    public function results(Course $course): Response
+    {
+        Gate::authorize('view', $course);
+
+        return $this->pages->results(StudyDeck::forVocabulary($course));
+    }
+}

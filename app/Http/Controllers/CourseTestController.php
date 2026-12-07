@@ -1,0 +1,231 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Requests\CourseTestRequest;
+use App\Models\Course;
+use App\Models\CourseTest;
+use App\Models\StudySet;
+use App\Models\Unit;
+use App\Models\VocabularyWord;
+use App\Support\StudyDeck;
+use App\Support\StudyPages;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class CourseTestController extends Controller
+{
+    public function __construct(private StudyPages $pages) {}
+
+    /**
+     * Show the test builder. A unit in the query string, such as from a unit's
+     * "Create test" button, is chosen in advance.
+     */
+    public function create(Request $request, Course $course): Response
+    {
+        Gate::authorize('update', $course);
+
+        $unit = $course->units()->find($request->integer('unit'));
+
+        return Inertia::render('courses/TestBuilder', [
+            ...$this->builderData($course),
+            'courseTest' => null,
+            'initial' => [
+                'name' => $unit === null ? '' : __(':unit test', ['unit' => $unit->name]),
+                'selection' => [
+                    'all' => false,
+                    'units' => $unit === null ? [] : [$unit->id],
+                    'sets' => [],
+                    'vocabulary_units' => [],
+                    'vocabulary_without_unit' => false,
+                ],
+            ],
+        ]);
+    }
+
+    /**
+     * Save a new course test.
+     */
+    public function store(CourseTestRequest $request, Course $course): RedirectResponse
+    {
+        Gate::authorize('update', $course);
+
+        $courseTest = $course->tests()->create([
+            'name' => $request->validated('name'),
+            'selection' => $request->selection(),
+        ]);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Test saved.')]);
+
+        return to_route('course-tests.show', $courseTest);
+    }
+
+    /**
+     * Show a course test: what it includes, and the results of each time it was taken.
+     */
+    public function show(CourseTest $courseTest): Response
+    {
+        Gate::authorize('view', $courseTest->course);
+
+        $deck = StudyDeck::forCourseTest($courseTest);
+
+        return Inertia::render('courseTests/Show', [
+            'deck' => $deck->info(),
+            'courseTest' => [
+                'id' => $courseTest->id,
+                'name' => $courseTest->name,
+                'course_id' => $courseTest->course_id,
+                'summary' => self::describe($courseTest),
+                'term_count' => $deck->items->count(),
+            ],
+            ...$this->pages->resultsData($deck),
+        ]);
+    }
+
+    /**
+     * Show the test builder for an existing test.
+     */
+    public function edit(CourseTest $courseTest): Response
+    {
+        Gate::authorize('update', $courseTest->course);
+
+        return Inertia::render('courses/TestBuilder', [
+            ...$this->builderData($courseTest->course),
+            'courseTest' => ['id' => $courseTest->id],
+            'initial' => [
+                'name' => $courseTest->name,
+                'selection' => $courseTest->normalizedSelection(),
+            ],
+        ]);
+    }
+
+    /**
+     * Save changes to a course test. Its past results stay.
+     */
+    public function update(CourseTestRequest $request, CourseTest $courseTest): RedirectResponse
+    {
+        Gate::authorize('update', $courseTest->course);
+
+        $courseTest->update([
+            'name' => $request->validated('name'),
+            'selection' => $request->selection(),
+        ]);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Test saved.')]);
+
+        return to_route('course-tests.show', $courseTest);
+    }
+
+    /**
+     * Delete a course test and its results. The content that it drew from stays.
+     */
+    public function destroy(CourseTest $courseTest): RedirectResponse
+    {
+        Gate::authorize('update', $courseTest->course);
+
+        $course = $courseTest->course;
+        $courseTest->delete();
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Test deleted.')]);
+
+        return to_route('courses.show', $course);
+    }
+
+    /**
+     * Show flashcards for everything in a course test.
+     */
+    public function flashcards(CourseTest $courseTest): Response|RedirectResponse
+    {
+        Gate::authorize('view', $courseTest->course);
+
+        return $this->pages->flashcards(StudyDeck::forCourseTest($courseTest));
+    }
+
+    /**
+     * Take a course test.
+     */
+    public function test(CourseTest $courseTest): Response|RedirectResponse
+    {
+        Gate::authorize('view', $courseTest->course);
+
+        return $this->pages->test(StudyDeck::forCourseTest($courseTest));
+    }
+
+    /**
+     * Describe what a course test includes, in short phrases such as "Unit 2" or "Gods".
+     *
+     * @return list<string>
+     */
+    public static function describe(CourseTest $courseTest): array
+    {
+        $selection = $courseTest->normalizedSelection();
+
+        if ($selection['all']) {
+            return [__('Everything in the course')];
+        }
+
+        $course = $courseTest->course;
+        $units = $course->units()->get()->keyBy('id');
+        $parts = [];
+
+        foreach ($selection['units'] as $unitId) {
+            if ($units->has($unitId)) {
+                $parts[] = __('All of :unit', ['unit' => $units[$unitId]->name]);
+            }
+        }
+
+        $sets = $course->studySets()->whereIn('id', $selection['sets'])->orderBy('title')->pluck('title');
+        array_push($parts, ...$sets);
+
+        foreach ($selection['vocabulary_units'] as $unitId) {
+            if ($units->has($unitId) && ! in_array($unitId, $selection['units'], true)) {
+                $parts[] = __(':unit vocabulary', ['unit' => $units[$unitId]->name]);
+            }
+        }
+
+        if ($selection['vocabulary_without_unit']) {
+            $parts[] = __('Vocabulary without a unit');
+        }
+
+        return $parts;
+    }
+
+    /**
+     * Describe a course's content for the test builder: units with their sets, and the
+     * vocabulary words with their units.
+     *
+     * @return array<string, mixed>
+     */
+    private function builderData(Course $course): array
+    {
+        $sets = $course->studySets()
+            ->withCount('cards')
+            ->with('vocabularyWords:vocabulary_words.id')
+            ->orderBy('title')
+            ->get();
+
+        $formatSet = fn (StudySet $studySet): array => [
+            'id' => $studySet->id,
+            'title' => $studySet->title,
+            'cards_count' => (int) $studySet->cards_count,
+            'vocabulary_ids' => $studySet->vocabularyWords->pluck('id')->values()->all(),
+        ];
+
+        return [
+            'course' => ['id' => $course->id, 'name' => $course->name],
+            'units' => $course->units()->get()->map(fn (Unit $unit): array => [
+                'id' => $unit->id,
+                'name' => $unit->name,
+                'sets' => $sets->where('unit_id', $unit->id)->values()->map($formatSet),
+            ]),
+            'setsWithoutUnit' => $sets->whereNull('unit_id')->values()->map($formatSet),
+            'words' => $course->vocabularyWords()->get(['id', 'unit_id'])->map(fn (VocabularyWord $word): array => [
+                'id' => $word->id,
+                'unit_id' => $word->unit_id,
+            ]),
+        ];
+    }
+}

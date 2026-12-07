@@ -1,38 +1,27 @@
 <script setup lang="ts">
-import { Head, Link, setLayoutProps } from '@inertiajs/vue3';
-import { CircleCheck, CircleX, ClipboardCheck } from '@lucide/vue';
+import { CircleCheck, CircleX } from '@lucide/vue';
 import { computed, ref } from 'vue';
-import Heading from '@/components/Heading.vue';
 import ScoreChart from '@/components/ScoreChart.vue';
-import { Button } from '@/components/ui/button';
 import { formatTakenAt, scorePercent } from '@/lib/study';
 import { questionKinds } from '@/lib/testQuestions';
-import { dashboard } from '@/routes';
-import { results, show, test } from '@/routes/sets';
 import type {
     CardToReview,
     KindAccuracy,
     QuestionKindName,
     ResultAttempt,
     ResultStats,
-    StudySet,
 } from '@/types';
 
+/**
+ * Scores over time, accuracy by question type, the terms missed most, and the test
+ * history for one set, vocabulary list, or course test.
+ */
 const props = defineProps<{
-    studySet: StudySet;
     attempts: ResultAttempt[];
     stats: ResultStats;
     byKind: KindAccuracy[];
     cardsToReview: CardToReview[];
 }>();
-
-setLayoutProps({
-    breadcrumbs: [
-        { title: 'My sets', href: dashboard() },
-        { title: props.studySet.title, href: show(props.studySet.id) },
-        { title: 'Results', href: results(props.studySet.id) },
-    ],
-});
 
 const kindLabels = Object.fromEntries(
     questionKinds.map(({ kind, label }) => [kind, label]),
@@ -65,28 +54,13 @@ function kindList(attempt: ResultAttempt): string {
 </script>
 
 <template>
-    <Head :title="`Results: ${studySet.title}`" />
-
-    <div class="mx-auto flex w-full max-w-4xl flex-col gap-8 p-4 md:p-6">
-        <div class="flex flex-wrap items-start justify-between gap-4">
-            <Heading
-                :title="`Results: ${studySet.title}`"
-                description="Your practice test scores for this set"
-            />
-            <Button as-child>
-                <Link :href="test(studySet.id)">
-                    <ClipboardCheck />
-                    Take a test
-                </Link>
-            </Button>
-        </div>
-
+    <div class="flex flex-col gap-8">
         <div
             v-if="attempts.length === 0"
             class="rounded-2xl border bg-card p-8 text-center text-muted-foreground"
         >
-            You haven't taken a test on this set yet. Your scores will show up
-            here after your first test.
+            You haven't taken this test yet. Your scores will show up here after
+            your first test.
         </div>
 
         <template v-else>

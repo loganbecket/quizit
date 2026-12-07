@@ -1,7 +1,14 @@
+export type NamedRef = {
+    id: number;
+    name: string;
+};
+
 export type StudySet = {
     id: number;
     title: string;
     description: string | null;
+    course: NamedRef | null;
+    unit: NamedRef | null;
 };
 
 export type StudyCard = {
@@ -17,9 +24,85 @@ export type TestAttempt = {
     taken_at: string | null;
 };
 
-export type StudySetSummary = StudySet & {
+export type StudySetSummary = {
+    id: number;
+    title: string;
+    description: string | null;
     cards_count: number;
+    vocabulary_count: number;
     last_score: TestAttempt | null;
+};
+
+export type CourseSummary = {
+    id: number;
+    name: string;
+    description: string | null;
+    units_count: number;
+    sets_count: number;
+    units: NamedRef[];
+};
+
+export type CourseDetail = {
+    id: number;
+    name: string;
+    description: string | null;
+};
+
+export type CourseOption = NamedRef & {
+    units: NamedRef[];
+    vocabulary?: VocabularyOption[];
+};
+
+export type VocabularyOption = {
+    id: number;
+    term: string;
+    definition: string;
+    unit_id: number | null;
+};
+
+export type VocabularyWord = VocabularyOption & {
+    sets_count: number;
+};
+
+/** A term in a deck: a card from a set ("c12") or a vocabulary word ("v5"). */
+export type DeckCard = {
+    id: string;
+    term: string;
+    definition: string;
+};
+
+/** Something to study: a set, a course's vocabulary, or a saved course test. */
+export type DeckInfo = {
+    kind: 'set' | 'vocabulary' | 'course_test';
+    title: string;
+    breadcrumbs: { title: string; href: string }[];
+    urls: {
+        home: string;
+        flashcards: string;
+        test: string;
+        results: string;
+        attempts: string;
+        grade: string;
+    };
+};
+
+export type CourseTestSelection = {
+    all: boolean;
+    units: number[];
+    sets: number[];
+    vocabulary_units: number[];
+    vocabulary_without_unit: boolean;
+};
+
+export type CourseTestSummary = {
+    id: number;
+    name: string;
+    summary: string[];
+    last_score: TestAttempt | null;
+};
+
+export type UnitWithSets = NamedRef & {
+    sets: StudySetSummary[];
 };
 
 export type CardDraft = {

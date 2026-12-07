@@ -1,50 +1,67 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
-import { Layers, Plus } from '@lucide/vue';
+import { BookOpen, FolderPlus, Layers, Plus } from '@lucide/vue';
+import CourseDialog from '@/components/CourseDialog.vue';
 import Heading from '@/components/Heading.vue';
+import MoveSetDialog from '@/components/MoveSetDialog.vue';
+import SetCard from '@/components/SetCard.vue';
 import { Button } from '@/components/ui/button';
-import { scorePercent } from '@/lib/study';
-import { dashboard } from '@/routes';
-import { create, show } from '@/routes/sets';
-import type { StudySetSummary } from '@/types';
+import { libraryCrumb } from '@/lib/breadcrumbs';
+import { show as showCourse } from '@/routes/courses';
+import { create } from '@/routes/sets';
+import type { CourseSummary, StudySetSummary } from '@/types';
 
 defineOptions({
     layout: {
-        breadcrumbs: [{ title: 'My sets', href: dashboard() }],
+        breadcrumbs: [libraryCrumb],
     },
 });
 
 defineProps<{
+    courses: CourseSummary[];
     studySets: StudySetSummary[];
 }>();
+
+function plural(count: number, word: string): string {
+    return `${count} ${word}${count === 1 ? '' : 's'}`;
+}
 </script>
 
 <template>
-    <Head title="My sets" />
+    <Head title="Library" />
 
-    <div class="mx-auto flex w-full max-w-5xl flex-col gap-6 p-4 md:p-6">
+    <div class="mx-auto flex w-full max-w-5xl flex-col gap-8 p-4 md:p-6">
         <div class="flex flex-wrap items-start justify-between gap-4">
             <Heading
-                title="My sets"
-                description="Pick a set to study it with flashcards or a practice test."
+                title="Library"
+                description="Your courses and sets. Pick a set to study it."
             />
-            <Button as-child>
-                <Link :href="create()">
-                    <Plus />
-                    New set
-                </Link>
-            </Button>
+            <div class="flex flex-wrap gap-2">
+                <CourseDialog>
+                    <Button variant="outline">
+                        <FolderPlus />
+                        New course
+                    </Button>
+                </CourseDialog>
+                <Button as-child>
+                    <Link :href="create()">
+                        <Plus />
+                        New set
+                    </Link>
+                </Button>
+            </div>
         </div>
 
         <div
-            v-if="studySets.length === 0"
+            v-if="courses.length === 0 && studySets.length === 0"
             class="flex flex-col items-center gap-4 rounded-xl border border-dashed p-12 text-center"
         >
             <Layers class="size-10 text-muted-foreground" />
             <div>
-                <p class="font-medium">You don't have any sets yet.</p>
+                <p class="font-medium">Your library is empty.</p>
                 <p class="text-sm text-muted-foreground">
-                    Create one by typing cards or pasting a list.
+                    Create a course to organize your sets into units, or start
+                    with a set.
                 </p>
             </div>
             <Button as-child>
@@ -52,34 +69,56 @@ defineProps<{
             </Button>
         </div>
 
-        <div v-else class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <Link
-                v-for="studySet in studySets"
-                :key="studySet.id"
-                :href="show(studySet.id)"
-                class="flex flex-col gap-3 rounded-xl border bg-card p-5 shadow-xs transition hover:border-primary/40 hover:shadow-md"
-            >
-                <h2 class="line-clamp-2 font-semibold">
-                    {{ studySet.title }}
-                </h2>
-                <p
-                    v-if="studySet.description"
-                    class="line-clamp-2 text-sm text-muted-foreground"
+        <section v-if="courses.length" class="grid gap-3">
+            <h2 class="text-lg font-semibold">Courses</h2>
+            <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <Link
+                    v-for="course in courses"
+                    :key="course.id"
+                    :href="showCourse(course.id)"
+                    class="flex flex-col gap-3 rounded-xl border bg-card p-5 shadow-xs transition hover:border-primary/40 hover:shadow-md"
                 >
-                    {{ studySet.description }}
+                    <div class="flex items-start gap-3">
+                        <BookOpen class="mt-0.5 size-5 shrink-0 text-primary" />
+                        <h3 class="line-clamp-2 font-semibold">
+                            {{ course.name }}
+                        </h3>
+                    </div>
+                    <p
+                        v-if="course.description"
+                        class="line-clamp-2 text-sm text-muted-foreground"
+                    >
+                        {{ course.description }}
+                    </p>
+                    <p class="mt-auto text-sm text-muted-foreground">
+                        {{ plural(course.units_count, 'unit') }} ·
+                        {{ plural(course.sets_count, 'set') }}
+                    </p>
+                </Link>
+            </div>
+        </section>
+
+        <section v-if="studySets.length" class="grid gap-3">
+            <div v-if="courses.length">
+                <h2 class="text-lg font-semibold">Sets not in a course</h2>
+                <p class="text-sm text-muted-foreground">
+                    Use the folder button on a set to move it into a course.
                 </p>
-                <div
-                    class="mt-auto flex items-center justify-between text-sm text-muted-foreground"
+            </div>
+            <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <SetCard
+                    v-for="studySet in studySets"
+                    :key="studySet.id"
+                    :study-set="studySet"
                 >
-                    <span>
-                        {{ studySet.cards_count }}
-                        {{ studySet.cards_count === 1 ? 'card' : 'cards' }}
-                    </span>
-                    <span v-if="studySet.last_score">
-                        Last test: {{ scorePercent(studySet.last_score) }}%
-                    </span>
-                </div>
-            </Link>
-        </div>
+                    <template v-if="courses.length" #actions>
+                        <MoveSetDialog
+                            :study-set="studySet"
+                            :courses="courses"
+                        />
+                    </template>
+                </SetCard>
+            </div>
+        </section>
     </div>
 </template>

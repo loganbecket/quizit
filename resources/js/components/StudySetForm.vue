@@ -3,18 +3,26 @@ import { Link, useForm } from '@inertiajs/vue3';
 import { ArrowDown, ArrowUp, FileInput, Plus, Trash2 } from '@lucide/vue';
 import { computed, nextTick, ref } from 'vue';
 import InputError from '@/components/InputError.vue';
+import VocabularyPicker from '@/components/VocabularyPicker.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { detectSeparators, parseCards } from '@/lib/study';
 import type { CardSeparator, LineSeparator } from '@/lib/study';
 import { show, store, update } from '@/routes/sets';
-import type { CardDraft, StudyCard, StudySet } from '@/types';
+import type { CardDraft, CourseOption, StudyCard, StudySet } from '@/types';
 
 const props = defineProps<{
     studySet?: StudySet;
     cards?: StudyCard[];
+    courses: CourseOption[];
+    courseId?: number | null;
+    unitId?: number | null;
+    vocabularyWordIds?: number[];
 }>();
+
+const selectClass =
+    'border-input dark:bg-input/30 h-9 w-full rounded-md border bg-transparent px-3 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-sm';
 
 const textareaClass =
     'placeholder:text-muted-foreground dark:bg-input/30 border-input w-full min-w-0 rounded-md border bg-transparent px-3 py-2 text-base shadow-xs outline-none transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] md:text-sm';
@@ -30,10 +38,36 @@ function makeDraft(term = '', definition = ''): CardDraft {
 const form = useForm({
     title: props.studySet?.title ?? '',
     description: props.studySet?.description ?? '',
+    course_id: (props.studySet?.course?.id ?? props.courseId ?? null) as
+        | number
+        | null,
+    unit_id: (props.studySet?.unit?.id ?? props.unitId ?? null) as
+        | number
+        | null,
+    vocabulary_word_ids: [...(props.vocabularyWordIds ?? [])],
     cards: props.cards?.length
         ? props.cards.map((card) => makeDraft(card.term, card.definition))
         : [makeDraft(), makeDraft()],
 });
+
+const chosenCourse = computed(() =>
+    props.courses.find((course) => course.id === form.course_id),
+);
+
+const unitsForCourse = computed(() => chosenCourse.value?.units ?? []);
+
+const courseVocabulary = computed(() => chosenCourse.value?.vocabulary ?? []);
+
+function chooseCourse(value: string): void {
+    form.course_id = value === '' ? null : Number(value);
+    form.vocabulary_word_ids = form.vocabulary_word_ids.filter((id) =>
+        courseVocabulary.value.some((word) => word.id === id),
+    );
+
+    if (!unitsForCourse.value.some((unit) => unit.id === form.unit_id)) {
+        form.unit_id = null;
+    }
+}
 
 const errors = computed(
     () => form.errors as Record<string, string | undefined>,
@@ -49,6 +83,14 @@ const cardsError = computed(() => {
     );
 
     return firstCardError ? errors.value[firstCardError] : undefined;
+});
+
+const vocabularyError = computed(() => {
+    const key = Object.keys(errors.value).find((name) =>
+        name.startsWith('vocabulary_word_ids'),
+    );
+
+    return key ? errors.value[key] : undefined;
 });
 
 const showImport = ref(false);
@@ -165,7 +207,13 @@ function moveCard(index: number, offset: number): void {
 function submit(): void {
     form.transform((data) => ({
         ...data,
-        cards: data.cards.map(({ term, definition }) => ({ term, definition })),
+        // Blank rows are left over from the starting rows. They are not cards.
+        cards: data.cards
+            .filter(
+                ({ term, definition }) =>
+                    term.trim() !== '' || definition.trim() !== '',
+            )
+            .map(({ term, definition }) => ({ term, definition })),
     }));
 
     form.submit(props.studySet ? update(props.studySet.id) : store(), {
@@ -199,8 +247,88 @@ function submit(): void {
                 />
                 <InputError :message="form.errors.description" />
             </div>
+
+            <div v-if="courses.length" class="grid gap-4 sm:grid-cols-2">
+                <div class="grid gap-2">
+                    <Label for="course">Course (optional)</Label>
+                    <select
+                        id="course"
+                        :class="selectClass"
+                        :value="form.course_id ?? ''"
+                        @change="
+                            chooseCourse(
+                                ($event.target as HTMLSelectElement).value,
+                            )
+                        "
+                    >
+                        <option value="">Not in a course</option>
+                        <option
+                            v-for="course in courses"
+                            :key="course.id"
+                            :value="course.id"
+                        >
+                            {{ course.name }}
+                        </option>
+                    </select>
+                    <InputError :message="form.errors.course_id" />
+                </div>
+
+                <div class="grid gap-2">
+                    <Label for="unit">Unit (optional)</Label>
+                    <select
+                        id="unit"
+                        :class="selectClass"
+                        :value="form.unit_id ?? ''"
+                        :disabled="form.course_id === null"
+                        @change="
+                            form.unit_id =
+                                ($event.target as HTMLSelectElement).value ===
+                                ''
+                                    ? null
+                                    : Number(
+                                          ($event.target as HTMLSelectElement)
+                                              .value,
+                                      )
+                        "
+                    >
+                        <option value="">No unit</option>
+                        <option
+                            v-for="unit in unitsForCourse"
+                            :key="unit.id"
+                            :value="unit.id"
+                        >
+                            {{ unit.name }}
+                        </option>
+                    </select>
+                    <InputError :message="form.errors.unit_id" />
+                </div>
+            </div>
         </div>
 
+        <section
+            v-if="courseVocabulary.length"
+            class="grid gap-3 rounded-xl border bg-muted/30 p-4"
+        >
+            <div>
+                <h2 class="text-lg font-semibold">
+                    Vocabulary from {{ chosenCourse?.name }}
+                    <span class="font-normal text-muted-foreground">
+                        ({{ form.vocabulary_word_ids.length }} chosen)
+                    </span>
+                </h2>
+                <p class="text-sm text-muted-foreground">
+                    Chosen words show up in this set's flashcards and tests,
+                    along with its cards.
+                </p>
+            </div>
+            <VocabularyPicker
+                v-model="form.vocabulary_word_ids"
+                :words="courseVocabulary"
+                :units="unitsForCourse"
+                :preferred-unit-id="form.unit_id"
+            />
+            <InputError :message="vocabularyError" />
+        </section>
         <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="text-lg font-semibold">
                 Cards

@@ -22,7 +22,8 @@ class TestAttemptFactory extends Factory
         $questionCount = fake()->numberBetween(5, 20);
 
         return [
-            'study_set_id' => StudySet::factory(),
+            'testable_type' => 'study_set',
+            'testable_id' => StudySet::factory(),
             'user_id' => User::factory(),
             'correct_count' => fake()->numberBetween(0, $questionCount),
             'question_count' => $questionCount,

@@ -5,24 +5,22 @@ import { useEventListener } from '@vueuse/core';
 import { computed, ref } from 'vue';
 import { Button } from '@/components/ui/button';
 import { shuffle } from '@/lib/study';
-import { dashboard } from '@/routes';
-import { flashcards, show, test } from '@/routes/sets';
-import type { StudyCard, StudySet } from '@/types';
+import { deckCrumbs } from '@/lib/breadcrumbs';
+import type { DeckCard, DeckInfo } from '@/types';
 
 const props = defineProps<{
-    studySet: StudySet;
-    cards: StudyCard[];
+    deck: DeckInfo;
+    cards: DeckCard[];
 }>();
 
 setLayoutProps({
-    breadcrumbs: [
-        { title: 'My sets', href: dashboard() },
-        { title: props.studySet.title, href: show(props.studySet.id) },
-        { title: 'Flashcards', href: flashcards(props.studySet.id) },
-    ],
+    breadcrumbs: deckCrumbs(props.deck, {
+        title: 'Flashcards',
+        href: props.deck.urls.flashcards,
+    }),
 });
 
-const deck = ref<StudyCard[]>([...props.cards]);
+const deck = ref<DeckCard[]>([...props.cards]);
 const position = ref(0);
 const isFlipped = ref(false);
 const isShuffled = ref(false);
@@ -94,12 +92,12 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
 </script>
 
 <template>
-    <Head :title="`Flashcards: ${studySet.title}`" />
+    <Head :title="`Flashcards: ${props.deck.title}`" />
 
     <div class="mx-auto flex w-full max-w-3xl flex-col gap-6 p-4 md:p-6">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <h1 class="text-xl font-semibold tracking-tight">
-                {{ studySet.title }}
+                {{ props.deck.title }}
             </h1>
             <div class="flex items-center gap-2">
                 <Button
@@ -143,7 +141,9 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
                     Go again
                 </Button>
                 <Button variant="outline" as-child>
-                    <Link :href="test(studySet.id)">Take a practice test</Link>
+                    <Link :href="props.deck.urls.test"
+                        >Take a practice test</Link
+                    >
                 </Button>
             </div>
         </div>

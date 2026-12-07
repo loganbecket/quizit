@@ -26,8 +26,8 @@ test('typed answers are graded by the local model against the set\'s answer key'
         ->postJson(route('sets.written-answers.grade', $studySet), [
             'answer_side' => 'term',
             'answers' => [
-                ['card_id' => $apollo->id, 'answer' => 'apolo'],
-                ['card_id' => $stola->id, 'answer' => 'tunica'],
+                ['item' => 'c'.$apollo->id, 'answer' => 'apolo'],
+                ['item' => 'c'.$stola->id, 'answer' => 'tunica'],
             ],
         ])
         ->assertOk()
@@ -50,7 +50,7 @@ test('grading with definitions as answers uses the definitions as the answer key
 
     $this->actingAs($user)->postJson(route('sets.written-answers.grade', $studySet), [
         'answer_side' => 'definition',
-        'answers' => [['card_id' => $studySet->cards()->first()->id, 'answer' => 'the sun god']],
+        'answers' => [['item' => 'c'.$studySet->cards()->first()->id, 'answer' => 'the sun god']],
     ])->assertOk();
 
     WrittenAnswerGrader::assertPrompted(fn ($prompt) => json_decode($prompt->prompt, true)[0]['answer_key'] === 'God of the sun');
@@ -63,7 +63,7 @@ test('a reply with the wrong number of results falls back to exact matching', fu
 
     $this->actingAs($user)->postJson(route('sets.written-answers.grade', $studySet), [
         'answer_side' => 'term',
-        'answers' => $studySet->cards->map(fn (Card $card) => ['card_id' => $card->id, 'answer' => 'x'])->all(),
+        'answers' => $studySet->cards->map(fn (Card $card) => ['item' => 'c'.$card->id, 'answer' => 'x'])->all(),
     ])->assertExactJson(['graded' => false]);
 });
 
@@ -74,7 +74,7 @@ test('a model error falls back to exact matching', function () {
 
     $this->actingAs($user)->postJson(route('sets.written-answers.grade', $studySet), [
         'answer_side' => 'term',
-        'answers' => [['card_id' => $studySet->cards()->first()->id, 'answer' => 'x']],
+        'answers' => [['item' => 'c'.$studySet->cards()->first()->id, 'answer' => 'x']],
     ])->assertExactJson(['graded' => false]);
 });
 
@@ -86,7 +86,7 @@ test('the grader is skipped when it is turned off', function () {
 
     $this->actingAs($user)->postJson(route('sets.written-answers.grade', $studySet), [
         'answer_side' => 'term',
-        'answers' => [['card_id' => $studySet->cards()->first()->id, 'answer' => 'x']],
+        'answers' => [['item' => 'c'.$studySet->cards()->first()->id, 'answer' => 'x']],
     ])->assertExactJson(['graded' => false]);
 
     WrittenAnswerGrader::assertNeverPrompted();
@@ -100,7 +100,7 @@ test('answers must belong to the set', function () {
 
     $this->actingAs($user)->postJson(route('sets.written-answers.grade', $studySet), [
         'answer_side' => 'term',
-        'answers' => [['card_id' => $otherCard->id, 'answer' => 'x']],
+        'answers' => [['item' => 'c'.$otherCard->id, 'answer' => 'x']],
     ])->assertUnprocessable();
 
     WrittenAnswerGrader::assertNeverPrompted();
@@ -112,7 +112,7 @@ test('users cannot grade answers on another user\'s set', function () {
 
     $this->actingAs(User::factory()->create())->postJson(route('sets.written-answers.grade', $studySet), [
         'answer_side' => 'term',
-        'answers' => [['card_id' => $studySet->cards()->first()->id, 'answer' => 'x']],
+        'answers' => [['item' => 'c'.$studySet->cards()->first()->id, 'answer' => 'x']],
     ])->assertForbidden();
 
     WrittenAnswerGrader::assertNeverPrompted();
