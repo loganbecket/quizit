@@ -83,16 +83,45 @@ const selectClass = `${selectBase} w-full`;
 const textareaClass =
     'placeholder:text-muted-foreground dark:bg-input/30 border-input w-full min-w-0 rounded-md border bg-transparent px-3 py-2 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] md:text-sm';
 
-// Adding words: one at a time, or many pasted at once.
+// Adding words: typed in rows, or many pasted at once. The unit, date, and memo
+// apply to every word added together.
 const mode = ref<'one' | 'import'>('one');
 const addForm = useForm({
     unit_id: null as number | null,
     date: '',
-    term: '',
-    definition: '',
     memo: '',
     text: '',
 });
+
+type NewWordRow = { key: number; term: string; definition: string };
+
+let nextRowKey = 1;
+const newRow = (): NewWordRow => ({
+    key: nextRowKey++,
+    term: '',
+    definition: '',
+});
+const rows = ref<NewWordRow[]>([newRow()]);
+// Rows left blank are skipped, so an extra row never blocks adding the rest.
+const filledRows = computed(() =>
+    rows.value.filter((row) => row.term.trim() || row.definition.trim()),
+);
+
+function addRow(): void {
+    const row = newRow();
+    rows.value.push(row);
+    void nextTick(() =>
+        document.getElementById(`new-term-${row.key}`)?.focus(),
+    );
+}
+
+function removeRow(key: number): void {
+    rows.value = rows.value.filter((row) => row.key !== key);
+
+    if (rows.value.length === 0) {
+        rows.value = [newRow()];
+    }
+}
 
 const detected = computed(() => detectSeparators(addForm.text));
 const imported = computed(() =>
@@ -115,13 +144,11 @@ const firstAddError = computed(() => {
 function addWords(): void {
     const words =
         mode.value === 'one'
-            ? [
-                  {
-                      term: addForm.term,
-                      definition: addForm.definition,
-                      memo: addForm.memo,
-                  },
-              ]
+            ? filledRows.value.map((row) => ({
+                  term: row.term,
+                  definition: row.definition,
+                  memo: addForm.memo,
+              }))
             : imported.value;
 
     addForm
@@ -133,8 +160,13 @@ function addWords(): void {
         .submit(store(props.course.id), {
             preserveScroll: true,
             onSuccess: () => {
-                addForm.reset('term', 'definition', 'memo', 'text');
-                document.getElementById('new-term')?.focus();
+                addForm.reset('memo', 'text');
+                rows.value = [newRow()];
+                void nextTick(() =>
+                    document
+                        .getElementById(`new-term-${rows.value[0].key}`)
+                        ?.focus(),
+                );
             },
         });
 }
@@ -477,7 +509,7 @@ function confirmDelete(): void {
                         @click="mode = 'one'"
                     >
                         <Plus />
-                        One word
+                        Type words
                     </Button>
                     <Button
                         type="button"
@@ -514,45 +546,77 @@ function confirmDelete(): void {
                     <Input id="new-date" v-model="addForm.date" type="date" />
                 </div>
             </div>
-            <p
-                v-if="mode === 'import'"
-                class="-mt-2 text-sm text-muted-foreground"
-            >
-                The unit and date apply to every word in the list.
+            <div v-if="mode === 'one'" class="grid gap-2">
+                <Label for="new-memo">Memo (optional)</Label>
+                <textarea
+                    id="new-memo"
+                    v-model="addForm.memo"
+                    rows="2"
+                    :class="textareaClass"
+                    placeholder="For example, Vocab sheet 21"
+                />
+            </div>
+            <p class="-mt-2 text-sm text-muted-foreground">
+                <template v-if="mode === 'one'">
+                    The unit, date, and memo apply to every word below.
+                </template>
+                <template v-else>
+                    The unit and date apply to every word in the list.
+                </template>
             </p>
 
-            <div
-                v-if="mode === 'one'"
-                class="grid gap-3 sm:grid-cols-[1fr_2fr]"
-            >
-                <div class="grid gap-2">
-                    <Label for="new-term">Term</Label>
+            <div v-if="mode === 'one'" class="grid gap-2">
+                <div
+                    class="hidden gap-3 text-sm font-medium sm:grid sm:grid-cols-[1fr_2fr_2.25rem]"
+                >
+                    <span>Term</span>
+                    <span>Definition</span>
+                </div>
+                <div
+                    v-for="(row, index) in rows"
+                    :key="row.key"
+                    class="grid grid-cols-[1fr_2.25rem] gap-2 sm:grid-cols-[1fr_2fr_2.25rem] sm:gap-3"
+                >
                     <Input
-                        id="new-term"
-                        v-model="addForm.term"
-                        required
-                        placeholder="For example, amicus"
+                        :id="`new-term-${row.key}`"
+                        v-model="row.term"
+                        :required="index === 0 || !!row.definition.trim()"
+                        :placeholder="
+                            index === 0 ? 'For example, amicus' : 'Term'
+                        "
+                        :aria-label="`Term ${index + 1}`"
                     />
-                </div>
-                <div class="grid gap-2">
-                    <Label for="new-definition">Definition</Label>
                     <Input
-                        id="new-definition"
-                        v-model="addForm.definition"
-                        required
-                        placeholder="For example, friend"
+                        v-model="row.definition"
+                        class="max-sm:col-start-1"
+                        :required="index === 0 || !!row.term.trim()"
+                        :placeholder="
+                            index === 0 ? 'For example, friend' : 'Definition'
+                        "
+                        :aria-label="`Definition ${index + 1}`"
                     />
+                    <Button
+                        v-if="rows.length > 1"
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        class="max-sm:col-start-2 max-sm:row-start-1"
+                        :aria-label="`Remove word ${index + 1}`"
+                        @click="removeRow(row.key)"
+                    >
+                        <X />
+                    </Button>
                 </div>
-                <div class="grid gap-2 sm:col-span-2">
-                    <Label for="new-memo">Memo (optional)</Label>
-                    <textarea
-                        id="new-memo"
-                        v-model="addForm.memo"
-                        rows="2"
-                        :class="textareaClass"
-                        placeholder="For example, a note from class or an example sentence"
-                    />
-                </div>
+                <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    class="justify-self-start"
+                    @click="addRow"
+                >
+                    <Plus />
+                    Add another word
+                </Button>
             </div>
 
             <div v-else class="grid gap-2">
@@ -586,7 +650,9 @@ function confirmDelete(): void {
                     <Plus />
                     {{
                         mode === 'one'
-                            ? 'Add word'
+                            ? filledRows.length > 1
+                                ? `Add ${filledRows.length} words`
+                                : 'Add word'
                             : `Add ${imported.length} ${imported.length === 1 ? 'word' : 'words'}`
                     }}
                 </Button>
