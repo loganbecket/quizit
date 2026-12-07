@@ -7,9 +7,12 @@ use App\Http\Requests\VocabularyWordRequest;
 use App\Models\Course;
 use App\Models\Unit;
 use App\Models\VocabularyWord;
+use App\Support\DeckItem;
 use App\Support\StudyDeck;
 use App\Support\StudyPages;
+use App\Support\TermKnowledge;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -21,14 +24,17 @@ class VocabularyController extends Controller
     /**
      * Show a course's vocabulary list, where words are added, edited, and reviewed.
      */
-    public function index(Course $course): Response
+    public function index(Request $request, Course $course): Response
     {
         Gate::authorize('view', $course);
+
+        $words = $course->vocabularyWords()->withCount('studySets')->get();
+        $knowledge = TermKnowledge::forItems($request->user(), $words->map(DeckItem::fromWord(...)));
 
         return Inertia::render('courses/Vocabulary', [
             'course' => ['id' => $course->id, 'name' => $course->name],
             'units' => $course->units()->get()->map(fn (Unit $unit): array => ['id' => $unit->id, 'name' => $unit->name]),
-            'words' => $course->vocabularyWords()->withCount('studySets')->get()->map(fn (VocabularyWord $word): array => [
+            'words' => $words->map(fn (VocabularyWord $word): array => [
                 'id' => $word->id,
                 'term' => $word->term,
                 'definition' => $word->definition,
@@ -36,6 +42,7 @@ class VocabularyController extends Controller
                 'memo' => $word->memo,
                 'unit_id' => $word->unit_id,
                 'sets_count' => (int) $word->study_sets_count,
+                'level' => $knowledge['v'.$word->id]['level'],
             ]),
             'testCount' => $course->testAttempts()->count(),
             'lastScore' => StudyPages::formatAttempt($course->testAttempts()->first()),

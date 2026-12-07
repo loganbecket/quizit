@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Ai\Agents\WrittenAnswerGrader;
 use App\Http\Requests\GradeWrittenAnswersRequest;
 use App\Http\Requests\TestAttemptRequest;
+use App\Models\StudyEvent;
 use App\Models\TestAttempt;
 use App\Models\TestAttemptAnswer;
 use Illuminate\Http\JsonResponse;
@@ -32,7 +33,7 @@ class StudyPages
 
         return Inertia::render('study/Flashcards', [
             'deck' => $deck->info(),
-            'cards' => $deck->cards(),
+            'cards' => $deck->cards(request()->user()),
         ]);
     }
 
@@ -56,7 +57,7 @@ class StudyPages
 
         return Inertia::render('study/Test', [
             'deck' => $deck->info(),
-            'cards' => $deck->cards(),
+            'cards' => $deck->cards(request()->user()),
             'focus' => $focus,
         ]);
     }
@@ -207,6 +208,13 @@ class StudyPages
                     'accepted_by_grader' => $answer['kind'] === 'written' && $answer['accepted'],
                 ];
             })->all());
+
+            // Each answer also counts toward how well the student knows the term.
+            foreach ($answers as $answer) {
+                /** @var DeckItem $item */
+                $item = $deck->find($answer['item']);
+                StudyEvent::record($request->user(), $item, 'test', $answer['kind'], $answer['correct']);
+            }
 
             return $testAttempt;
         });

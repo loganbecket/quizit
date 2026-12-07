@@ -16,6 +16,7 @@ import {
 import { computed, nextTick, ref } from 'vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
+import KnowledgeBadge from '@/components/KnowledgeBadge.vue';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -37,6 +38,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { libraryCrumb } from '@/lib/breadcrumbs';
+import { knowledgeLevels } from '@/lib/knowledge';
 import { detectSeparators, parseCards, scorePercent } from '@/lib/study';
 import { store as storeTest } from '@/routes/course-tests';
 import { show as showCourse } from '@/routes/courses';
@@ -132,6 +134,7 @@ function addWords(): void {
 // The list: search, filter by unit and memo, and edit in place.
 const search = ref('');
 const unitFilter = ref<string>('all');
+const levelFilter = ref<string>('all');
 
 // The memo filter holds the memos to show. An empty string stands for words without a memo.
 const memoFilter = ref<string[]>([]);
@@ -190,6 +193,7 @@ const filteredWords = computed(() => {
         return (
             inUnit &&
             inMemo &&
+            (levelFilter.value === 'all' || word.level === levelFilter.value) &&
             (query === '' ||
                 word.term.toLowerCase().includes(query) ||
                 word.definition.toLowerCase().includes(query) ||
@@ -547,6 +551,21 @@ function deleteWord(word: VocabularyWord): void {
                         </option>
                         <option value="none">No unit</option>
                     </select>
+                    <select
+                        v-model="levelFilter"
+                        :class="selectBase"
+                        class="w-40"
+                        aria-label="Show words that you know this well"
+                    >
+                        <option value="all">Any knowledge</option>
+                        <option
+                            v-for="entry in knowledgeLevels"
+                            :key="entry.level"
+                            :value="entry.level"
+                        >
+                            {{ entry.label }}
+                        </option>
+                    </select>
                     <DropdownMenu v-if="memoOptions.length">
                         <DropdownMenuTrigger as-child>
                             <Button
@@ -710,7 +729,10 @@ function deleteWord(word: VocabularyWord): void {
                         v-else
                         class="grid items-start gap-2 md:grid-cols-[1fr_2fr_auto] md:gap-6"
                     >
-                        <span class="font-medium">{{ word.term }}</span>
+                        <span class="flex flex-col items-start gap-1">
+                            <span class="font-medium">{{ word.term }}</span>
+                            <KnowledgeBadge :level="word.level" />
+                        </span>
                         <span class="text-muted-foreground">
                             {{ word.definition }}
                             <span

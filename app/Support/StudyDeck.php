@@ -6,6 +6,7 @@ use App\Models\Course;
 use App\Models\CourseTest;
 use App\Models\StudySet;
 use App\Models\TestAttempt;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Support\Collection;
@@ -186,13 +187,21 @@ final class StudyDeck
     }
 
     /**
-     * Get the deck's terms for the frontend.
+     * Get the deck's terms for the frontend, each with how well the student knows it.
      *
-     * @return list<array{id: string, term: string, definition: string}>
+     * @return list<array{id: string, term: string, definition: string, knowledge: array{score: float, level: string}}>
      */
-    public function cards(): array
+    public function cards(User $user): array
     {
-        return array_values($this->items->map(fn (DeckItem $item): array => $item->toArray())->all());
+        $knowledge = TermKnowledge::forItems($user, $this->items);
+
+        return array_values($this->items->map(fn (DeckItem $item): array => [
+            ...$item->toArray(),
+            'knowledge' => [
+                'score' => $knowledge[$item->key]['score'],
+                'level' => $knowledge[$item->key]['level'],
+            ],
+        ])->all());
     }
 
     /**

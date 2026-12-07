@@ -8,9 +8,11 @@ use App\Models\Course;
 use App\Models\StudySet;
 use App\Models\Unit;
 use App\Models\VocabularyWord;
+use App\Support\DeckItem;
 use App\Support\StudyDeck;
 use App\Support\StudyPages;
 use App\Support\StudySetSummary;
+use App\Support\TermKnowledge;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -91,17 +93,26 @@ class StudySetController extends Controller
     /**
      * Show a study set with its cards and recent test scores.
      */
-    public function show(StudySet $studySet): Response
+    public function show(Request $request, StudySet $studySet): Response
     {
         Gate::authorize('view', $studySet);
 
+        $knowledge = TermKnowledge::forItems($request->user(), [
+            ...$studySet->cards->map(DeckItem::fromCard(...)),
+            ...$studySet->vocabularyWords->map(DeckItem::fromWord(...)),
+        ]);
+
         return Inertia::render('sets/Show', [
             'studySet' => $this->formatStudySet($studySet),
-            'cards' => $this->formatCards($studySet),
+            'cards' => collect($this->formatCards($studySet))->map(fn (array $card): array => [
+                ...$card,
+                'level' => $knowledge['c'.$card['id']]['level'],
+            ]),
             'vocabulary' => $studySet->vocabularyWords->map(fn (VocabularyWord $word): array => [
                 'id' => $word->id,
                 'term' => $word->term,
                 'definition' => $word->definition,
+                'level' => $knowledge['v'.$word->id]['level'],
             ]),
             'testCount' => $studySet->testAttempts()->count(),
             'lastScore' => StudyPages::formatAttempt($studySet->testAttempts()->first()),

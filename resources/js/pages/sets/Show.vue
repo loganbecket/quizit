@@ -8,6 +8,7 @@ import {
     Trash2,
 } from '@lucide/vue';
 import Heading from '@/components/Heading.vue';
+import KnowledgeBadge from '@/components/KnowledgeBadge.vue';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -162,7 +163,10 @@ setLayoutProps({
                     :key="card.id"
                     class="grid gap-2 rounded-xl border bg-card p-4 md:grid-cols-[1fr_2fr] md:gap-6"
                 >
-                    <span class="font-medium">{{ card.term }}</span>
+                    <span class="flex flex-col items-start gap-1">
+                        <span class="font-medium">{{ card.term }}</span>
+                        <KnowledgeBadge v-if="card.level" :level="card.level" />
+                    </span>
                     <span class="text-muted-foreground">{{
                         card.definition
                     }}</span>
@@ -188,7 +192,10 @@ setLayoutProps({
                     :key="word.id"
                     class="grid gap-2 rounded-xl border bg-card p-4 md:grid-cols-[1fr_2fr] md:gap-6"
                 >
-                    <span class="font-medium">{{ word.term }}</span>
+                    <span class="flex flex-col items-start gap-1">
+                        <span class="font-medium">{{ word.term }}</span>
+                        <KnowledgeBadge v-if="word.level" :level="word.level" />
+                    </span>
                     <span class="text-muted-foreground">{{
                         word.definition
                     }}</span>
