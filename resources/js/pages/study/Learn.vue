@@ -19,7 +19,16 @@ import type { DeckCard, DeckInfo, KnowledgeLevel } from '@/types';
 const props = defineProps<{
     deck: DeckInfo;
     cards: DeckCard[];
+    // Keys of the terms to study, such as the newest words. Empty means all of them.
+    focus: string[];
 }>();
+
+// The terms to study: the chosen ones, or the whole deck.
+const studyCards = computed(() =>
+    props.focus.length
+        ? props.cards.filter((card) => props.focus.includes(card.id))
+        : props.cards,
+);
 
 setLayoutProps({
     breadcrumbs: deckCrumbs(props.deck, {
@@ -54,12 +63,12 @@ const answerModes: { mode: AnswerMode; label: string }[] = [
 ];
 
 const starredCount = computed(
-    () => props.cards.filter((card) => card.starred).length,
+    () => studyCards.value.filter((card) => card.starred).length,
 );
 const sourceCards = computed(() =>
     starredOnly.value && starredCount.value > 0
-        ? props.cards.filter((card) => card.starred)
-        : props.cards,
+        ? studyCards.value.filter((card) => card.starred)
+        : studyCards.value,
 );
 const knownCount = computed(
     () =>

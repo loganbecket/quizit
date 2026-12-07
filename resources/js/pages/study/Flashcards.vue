@@ -22,6 +22,8 @@ import type { DeckCard, DeckInfo } from '@/types';
 const props = defineProps<{
     deck: DeckInfo;
     cards: DeckCard[];
+    // Keys of the terms to study, such as the newest words. Empty means all of them.
+    focus: string[];
 }>();
 
 setLayoutProps({
@@ -33,6 +35,13 @@ setLayoutProps({
 
 type Pile = 'known' | 'learning';
 
+// The terms to study: the chosen ones, or the whole deck.
+const studyCards = computed(() =>
+    props.focus.length
+        ? props.cards.filter((card) => props.focus.includes(card.id))
+        : props.cards,
+);
+
 // Stars change during study, so they live here, by card id.
 const starred = ref<Record<string, boolean>>(
     Object.fromEntries(props.cards.map((card) => [card.id, card.starred])),
@@ -40,7 +49,7 @@ const starred = ref<Record<string, boolean>>(
 // "?starred=1" opens the flashcards on the starred terms only.
 const starredOnly = ref(
     new URLSearchParams(window.location.search).get('starred') === '1' &&
-        props.cards.some((card) => card.starred),
+        studyCards.value.some((card) => card.starred),
 );
 const starredCount = computed(
     () => Object.values(starred.value).filter(Boolean).length,
@@ -113,13 +122,15 @@ function sort(pile: Pile): void {
  * The cards for a full round: every card, or only the starred ones.
  */
 function roundCards(): DeckCard[] {
-    const starredCards = props.cards.filter((card) => starred.value[card.id]);
+    const starredCards = studyCards.value.filter(
+        (card) => starred.value[card.id],
+    );
 
     if (starredOnly.value && starredCards.length === 0) {
         starredOnly.value = false;
     }
 
-    return starredOnly.value ? starredCards : [...props.cards];
+    return starredOnly.value ? starredCards : [...studyCards.value];
 }
 
 function toggleStarredOnly(): void {

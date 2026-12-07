@@ -66,7 +66,7 @@ const retestUrl = computed(() => {
 
     return items.length
         ? {
-              url: `${props.deck.urls.test}?items=${items.join(',')}`,
+              url: `${props.deck.urls.test}?items=${items.join(',')}&reason=missed`,
               count: items.length,
           }
         : null;

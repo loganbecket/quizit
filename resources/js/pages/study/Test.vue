@@ -34,6 +34,9 @@ const props = defineProps<{
     focus: string[];
 }>();
 
+// "?reason=missed" marks a retake of the terms missed last time.
+const isRetake =
+    new URLSearchParams(window.location.search).get('reason') === 'missed';
 // "?starred=1" opens the test on the starred terms only.
 const starredOnly = ref(
     new URLSearchParams(window.location.search).get('starred') === '1',
@@ -280,7 +283,7 @@ function startTest(cards: DeckCard[], limit: number): void {
 }
 
 // A retake of missed terms skips setup and uses the last test's settings.
-if (props.focus.length && testCards.value.length) {
+if (isRetake && props.focus.length && testCards.value.length) {
     startTest(testCards.value, testCards.value.length);
 }
 
@@ -430,8 +433,8 @@ function isSkipped(question: Question): boolean {
                 <span class="flex items-center gap-2">
                     <ClipboardList class="size-4 text-primary" />
                     This test covers the {{ testCards.length }}
-                    {{ testCards.length === 1 ? 'term' : 'terms' }} that you
-                    missed.
+                    {{ testCards.length === 1 ? 'term' : 'terms' }}
+                    {{ isRetake ? 'that you missed' : 'that you chose' }}.
                 </span>
                 <Link
                     :href="deck.urls.test"
@@ -592,8 +595,8 @@ function isSkipped(question: Question): boolean {
                 <span class="flex items-center gap-2">
                     <ClipboardList class="size-4 text-primary" />
                     This test covers the {{ testCards.length }}
-                    {{ testCards.length === 1 ? 'term' : 'terms' }} that you
-                    missed.
+                    {{ testCards.length === 1 ? 'term' : 'terms' }}
+                    {{ isRetake ? 'that you missed' : 'that you chose' }}.
                 </span>
                 <Link
                     :href="deck.urls.test"

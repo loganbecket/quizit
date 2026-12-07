@@ -13,6 +13,9 @@ import type { DeckCard, DeckInfo } from '@/types';
 const props = defineProps<{
     deck: DeckInfo;
     cards: DeckCard[];
+    // Keys of the terms to play with, such as the newest words. Empty means all of them.
+    // A game on chosen terms keeps no best time.
+    focus: string[];
     pairCount: number;
     bestMilliseconds: number | null;
     penaltyMilliseconds: number;
@@ -57,7 +60,12 @@ const { pause, resume } = useIntervalFn(
 );
 
 function start(): void {
-    tiles.value = buildBoard(props.cards, props.pairCount);
+    tiles.value = buildBoard(
+        props.focus.length
+            ? props.cards.filter((card) => props.focus.includes(card.id))
+            : props.cards,
+        props.pairCount,
+    );
     matched.value = {};
     selected.value = null;
     wrong.value = [];
@@ -112,6 +120,10 @@ async function finish(): Promise<void> {
     );
     phase.value = 'finished';
     previousBest.value = best.value;
+
+    if (props.focus.length) {
+        return;
+    }
 
     try {
         const result = await postJson<{
