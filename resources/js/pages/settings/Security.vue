@@ -56,7 +56,6 @@ defineOptions({
                     name="password"
                     class="mt-1 block w-full"
                     autocomplete="new-password"
-                    placeholder="New password"
                     :passwordrules="props.passwordRules"
                 />
                 <InputError :message="errors.password" />
@@ -69,7 +68,6 @@ defineOptions({
                     name="password_confirmation"
                     class="mt-1 block w-full"
                     autocomplete="new-password"
-                    placeholder="Confirm password"
                     :passwordrules="props.passwordRules"
                 />
                 <InputError :message="errors.password_confirmation" />

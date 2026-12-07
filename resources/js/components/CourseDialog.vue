@@ -67,12 +67,7 @@ function submit(): void {
 
                 <div class="grid gap-2">
                     <Label for="course-name">Name</Label>
-                    <Input
-                        id="course-name"
-                        v-model="form.name"
-                        placeholder="For example, Latin I"
-                        required
-                    />
+                    <Input id="course-name" v-model="form.name" required />
                     <InputError :message="form.errors.name" />
                 </div>
 
@@ -80,11 +75,7 @@ function submit(): void {
                     <Label for="course-description"
                         >Description (optional)</Label
                     >
-                    <Input
-                        id="course-description"
-                        v-model="form.description"
-                        placeholder="For example, Mrs. Smith, fall semester"
-                    />
+                    <Input id="course-description" v-model="form.description" />
                     <InputError :message="form.errors.description" />
                 </div>
 

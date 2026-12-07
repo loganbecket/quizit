@@ -649,7 +649,6 @@ function plural(count: number, word: string): string {
                     id="new-unit"
                     v-model="newUnit.name"
                     class="max-w-sm"
-                    :placeholder="`For example, Unit ${units.length + 1}`"
                     required
                 />
                 <Button type="submit" :disabled="newUnit.processing">

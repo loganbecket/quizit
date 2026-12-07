@@ -215,12 +215,7 @@ const checkboxClass = 'size-4 shrink-0 accent-primary disabled:opacity-60';
 
         <div class="grid gap-2">
             <Label for="test-name">Test name</Label>
-            <Input
-                id="test-name"
-                v-model="form.name"
-                required
-                placeholder="For example, Final exam or Unit 2 test"
-            />
+            <Input id="test-name" v-model="form.name" required />
             <InputError :message="form.errors.name" />
         </div>
 
