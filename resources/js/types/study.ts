@@ -14,6 +14,9 @@ export type StudySet = {
 /** How well the student knows a term, from their tests, learn mode, and flashcards. */
 export type KnowledgeLevel = 'new' | 'learning' | 'familiar' | 'known';
 
+/** How many terms in a group are at each level. */
+export type KnowledgeCounts = Record<KnowledgeLevel, number>;
+
 export type StudyCard = {
     id: number;
     term: string;
@@ -36,6 +39,7 @@ export type StudySetSummary = {
     cards_count: number;
     vocabulary_count: number;
     last_score: TestAttempt | null;
+    progress?: KnowledgeCounts;
 };
 
 export type CourseSummary = {
@@ -45,6 +49,7 @@ export type CourseSummary = {
     units_count: number;
     sets_count: number;
     units: NamedRef[];
+    progress?: KnowledgeCounts;
 };
 
 export type CourseDetail = {

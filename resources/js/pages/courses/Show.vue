@@ -22,6 +22,7 @@ import {
 import { computed, nextTick, ref } from 'vue';
 import CourseDialog from '@/components/CourseDialog.vue';
 import Heading from '@/components/Heading.vue';
+import KnowledgeBar from '@/components/KnowledgeBar.vue';
 import InputError from '@/components/InputError.vue';
 import SetCard from '@/components/SetCard.vue';
 import { Button } from '@/components/ui/button';
@@ -60,6 +61,7 @@ import {
 import type {
     CourseDetail,
     CourseTestSummary,
+    KnowledgeCounts,
     StudySetSummary,
     UnitWithSets,
 } from '@/types';
@@ -70,7 +72,12 @@ const props = defineProps<{
     setsWithoutUnit: StudySetSummary[];
     vocabularyCount: number;
     tests: CourseTestSummary[];
+    progress: KnowledgeCounts;
 }>();
+
+const progressTotal = computed(() =>
+    Object.values(props.progress).reduce((sum, count) => sum + count, 0),
+);
 
 setLayoutProps({
     breadcrumbs: [
@@ -270,6 +277,24 @@ function plural(count: number, word: string): string {
                 </Dialog>
             </div>
         </div>
+
+        <section
+            v-if="progressTotal"
+            class="grid gap-3 rounded-xl border bg-card p-5 shadow-xs"
+        >
+            <div class="flex flex-wrap items-baseline justify-between gap-2">
+                <h2 class="font-semibold">Progress</h2>
+                <span class="text-sm text-muted-foreground">
+                    {{ progress.known }} of {{ progressTotal }} terms known
+                </span>
+            </div>
+            <KnowledgeBar :counts="progress" show-legend />
+            <p class="text-xs text-muted-foreground">
+                Counts the course's vocabulary and the cards in its sets. A term
+                becomes known after several right answers in tests or learn
+                mode.
+            </p>
+        </section>
 
         <div class="grid gap-4 md:grid-cols-2">
             <Link

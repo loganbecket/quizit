@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
 import { useSlots } from 'vue';
+import KnowledgeBar from '@/components/KnowledgeBar.vue';
 import { scorePercent } from '@/lib/study';
 import { show } from '@/routes/sets';
 import type { StudySetSummary } from '@/types';
@@ -33,8 +34,14 @@ const slots = useSlots();
             >
                 {{ studySet.description }}
             </p>
+            <KnowledgeBar
+                v-if="studySet.progress"
+                class="mt-auto"
+                :counts="studySet.progress"
+            />
             <div
-                class="mt-auto flex items-center justify-between text-sm text-muted-foreground"
+                class="flex items-center justify-between text-sm text-muted-foreground"
+                :class="studySet.progress ? '' : 'mt-auto'"
             >
                 <span>
                     {{ studySet.cards_count }}

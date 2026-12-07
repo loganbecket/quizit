@@ -5,10 +5,15 @@ namespace App\Http\Controllers;
 use App\Http\Requests\CourseRequest;
 use App\Models\Course;
 use App\Models\CourseTest;
+use App\Models\StudySet;
 use App\Models\Unit;
+use App\Support\CourseProgress;
 use App\Support\StudyPages;
+use App\Support\StudyProgress;
 use App\Support\StudySetSummary;
+use App\Support\TermKnowledge;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -30,11 +35,14 @@ class CourseController extends Controller
     /**
      * Show a course with its units and the sets in each.
      */
-    public function show(Course $course): Response
+    public function show(Request $request, Course $course): Response
     {
         Gate::authorize('view', $course);
 
         $sets = StudySetSummary::query($course->studySets())->get();
+        $summaries = StudySetSummary::many($sets, $request->user())->keyBy('id');
+        $course->load(['vocabularyWords', 'studySets.cards']);
+        $items = CourseProgress::items($course);
 
         return Inertia::render('courses/Show', [
             'course' => [
@@ -45,9 +53,10 @@ class CourseController extends Controller
             'units' => $course->units()->get()->map(fn (Unit $unit): array => [
                 'id' => $unit->id,
                 'name' => $unit->name,
-                'sets' => $sets->where('unit_id', $unit->id)->values()->map(StudySetSummary::from(...)),
+                'sets' => $sets->where('unit_id', $unit->id)->map(fn (StudySet $set): array => $summaries[$set->id])->values(),
             ]),
-            'setsWithoutUnit' => $sets->whereNull('unit_id')->values()->map(StudySetSummary::from(...)),
+            'setsWithoutUnit' => $sets->whereNull('unit_id')->map(fn (StudySet $set): array => $summaries[$set->id])->values(),
+            'progress' => StudyProgress::counts(TermKnowledge::forItems($request->user(), $items), array_keys($items)),
             'vocabularyCount' => $course->vocabularyWords()->count(),
             'tests' => $course->tests()
                 ->with(['testAttempts' => fn ($attempts) => $attempts->limit(1)])
