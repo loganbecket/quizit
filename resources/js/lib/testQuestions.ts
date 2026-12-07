@@ -68,9 +68,22 @@ export type QuestionBlock =
           questions: [Exclude<Question, MatchingQuestion>];
       };
 
+/**
+ * How much of a test each question kind gets, from 0 (none) to 100.
+ * The numbers are relative: 50 and 50 mean the same mix as 100 and 100.
+ */
+export type QuestionMix = Record<QuestionKind, number>;
+
+export const evenMix: QuestionMix = {
+    true_false: 25,
+    multiple_choice: 25,
+    matching: 25,
+    written: 25,
+};
+
 export type TestOptions = {
     answerSide: AnswerSide;
-    kinds: QuestionKind[];
+    mix: QuestionMix;
 };
 
 function answerFor(card: StudyCard, side: AnswerSide): string {
@@ -100,46 +113,77 @@ function otherAnswers(
 }
 
 /**
- * Split cards across the chosen question kinds as evenly as possible.
- * Matching never gets a group of one card when another kind can take it.
+ * Turn a mix into a number of questions for each kind, in display order.
+ * Each kind gets its share of the questions, and the leftover questions go to
+ * the kinds with the largest remainders. Matching never gets a group of one
+ * card when another kind can take it.
  */
-export function assignKinds(
+export function mixCounts(
     cardCount: number,
-    kinds: readonly QuestionKind[],
-): QuestionKind[] {
-    const ordered = questionKinds
-        .map(({ kind }) => kind)
-        .filter((kind) => kinds.includes(kind));
+    mix: QuestionMix,
+): Record<QuestionKind, number> {
+    const kinds = questionKinds.map(({ kind }) => kind);
+    const counts = Object.fromEntries(kinds.map((kind) => [kind, 0])) as Record<
+        QuestionKind,
+        number
+    >;
+    const weights = kinds.map((kind) => Math.max(0, mix[kind] ?? 0));
+    const totalWeight = weights.reduce((sum, weight) => sum + weight, 0);
 
-    if (ordered.length === 0 || cardCount === 0) {
-        return [];
+    if (totalWeight === 0 || cardCount === 0) {
+        return counts;
     }
 
-    const counts = new Map<QuestionKind, number>();
-    ordered.forEach((kind, index) => {
-        const share =
-            Math.floor(cardCount / ordered.length) +
-            (index < cardCount % ordered.length ? 1 : 0);
-        counts.set(kind, share);
+    const exact = weights.map((weight) => (weight / totalWeight) * cardCount);
+    kinds.forEach((kind, index) => {
+        counts[kind] = Math.floor(exact[index]);
     });
 
-    if (counts.get('matching') === 1 && ordered.length > 1) {
-        const donor = ordered.find(
-            (kind) => kind !== 'matching' && counts.get(kind)! >= 2,
-        );
+    let leftover =
+        cardCount - kinds.reduce((sum, kind) => sum + counts[kind], 0);
+    const byRemainder = kinds
+        .map((kind, index) => ({
+            kind,
+            remainder: exact[index] - Math.floor(exact[index]),
+            weight: weights[index],
+        }))
+        .filter(({ weight }) => weight > 0)
+        .sort((a, b) => b.remainder - a.remainder);
 
-        if (donor) {
-            counts.set(donor, counts.get(donor)! - 1);
-            counts.set('matching', 2);
+    for (let index = 0; leftover > 0; index++, leftover--) {
+        counts[byRemainder[index % byRemainder.length].kind]++;
+    }
+
+    const others = kinds.filter(
+        (kind) => kind !== 'matching' && weights[kinds.indexOf(kind)] > 0,
+    );
+
+    if (counts.matching === 1 && others.length > 0) {
+        const donor = [...others].sort((a, b) => counts[b] - counts[a])[0];
+
+        if (counts[donor] >= 2) {
+            counts[donor]--;
+            counts.matching = 2;
         } else {
-            const receiver = ordered.find((kind) => kind !== 'matching')!;
-            counts.set('matching', 0);
-            counts.set(receiver, counts.get(receiver)! + 1);
+            counts[donor]++;
+            counts.matching = 0;
         }
     }
 
-    return ordered.flatMap((kind) =>
-        Array<QuestionKind>(counts.get(kind)!).fill(kind),
+    return counts;
+}
+
+/**
+ * List the kind of each question in display order.
+ */
+export function assignKinds(
+    cardCount: number,
+    mix: QuestionMix,
+): QuestionKind[] {
+    const counts = mixCounts(cardCount, mix);
+
+    return questionKinds.flatMap(({ kind }) =>
+        Array<QuestionKind>(counts[kind]).fill(kind),
     );
 }
 
@@ -153,7 +197,7 @@ export function buildQuestions(
 ): Question[] {
     const side = options.answerSide;
     const shuffled = shuffle(cards);
-    const kinds = assignKinds(shuffled.length, options.kinds);
+    const kinds = assignKinds(shuffled.length, options.mix);
     const questions: Question[] = [];
     const matchingCards: StudyCard[] = [];
 

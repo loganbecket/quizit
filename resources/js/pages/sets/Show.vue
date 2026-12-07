@@ -1,6 +1,12 @@
 <script setup lang="ts">
 import { Form, Head, Link, setLayoutProps } from '@inertiajs/vue3';
-import { ClipboardCheck, GalleryHorizontal, Pencil, Trash2 } from '@lucide/vue';
+import {
+    ChartLine,
+    ClipboardCheck,
+    GalleryHorizontal,
+    Pencil,
+    Trash2,
+} from '@lucide/vue';
 import Heading from '@/components/Heading.vue';
 import { Button } from '@/components/ui/button';
 import {
@@ -13,15 +19,16 @@ import {
     DialogTitle,
     DialogTrigger,
 } from '@/components/ui/dialog';
-import { formatTakenAt, scorePercent } from '@/lib/study';
+import { scorePercent } from '@/lib/study';
 import { dashboard } from '@/routes';
-import { destroy, edit, flashcards, show, test } from '@/routes/sets';
+import { destroy, edit, flashcards, results, show, test } from '@/routes/sets';
 import type { StudyCard, StudySet, TestAttempt } from '@/types';
 
 const props = defineProps<{
     studySet: StudySet;
     cards: StudyCard[];
-    testAttempts: TestAttempt[];
+    testCount: number;
+    lastScore: TestAttempt | null;
 }>();
 
 setLayoutProps({
@@ -90,7 +97,7 @@ setLayoutProps({
             </div>
         </div>
 
-        <div class="grid gap-4 sm:grid-cols-2">
+        <div class="grid gap-4 sm:grid-cols-3">
             <Link
                 :href="flashcards(studySet.id)"
                 class="flex items-center gap-4 rounded-xl border bg-card p-5 shadow-xs transition hover:border-primary/40 hover:shadow-md"
@@ -111,31 +118,28 @@ setLayoutProps({
                 <div>
                     <p class="font-semibold">Practice test</p>
                     <p class="text-sm text-muted-foreground">
-                        Multiple choice. Take it as many times as you like.
+                        Mixed question types. Take it as often as you like.
+                    </p>
+                </div>
+            </Link>
+            <Link
+                :href="results(studySet.id)"
+                class="flex items-center gap-4 rounded-xl border bg-card p-5 shadow-xs transition hover:border-primary/40 hover:shadow-md"
+            >
+                <ChartLine class="size-8 text-primary" />
+                <div>
+                    <p class="font-semibold">Results</p>
+                    <p class="text-sm text-muted-foreground">
+                        <template v-if="lastScore">
+                            {{ testCount }}
+                            {{ testCount === 1 ? 'test' : 'tests' }}, last score
+                            {{ scorePercent(lastScore) }}%.
+                        </template>
+                        <template v-else>No tests taken yet.</template>
                     </p>
                 </div>
             </Link>
         </div>
-
-        <section v-if="testAttempts.length" class="grid gap-3">
-            <h2 class="text-lg font-semibold">Recent test scores</h2>
-            <ul class="divide-y rounded-xl border bg-card">
-                <li
-                    v-for="attempt in testAttempts"
-                    :key="attempt.id"
-                    class="flex items-center justify-between px-4 py-3 text-sm"
-                >
-                    <span class="text-muted-foreground">
-                        {{ formatTakenAt(attempt) }}
-                    </span>
-                    <span class="font-medium">
-                        {{ attempt.correct_count }} /
-                        {{ attempt.question_count }}
-                        ({{ scorePercent(attempt) }}%)
-                    </span>
-                </li>
-            </ul>
-        </section>
 
         <section class="grid gap-3">
             <h2 class="text-lg font-semibold">

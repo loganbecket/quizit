@@ -9,6 +9,56 @@ const termSeparators: Record<CardSeparator, RegExp> = {
     dash: /\s+[-–—]\s+/,
 };
 
+const lineSplitters: Record<LineSeparator, RegExp> = {
+    newline: /\r?\n/,
+    semicolon: /;/,
+};
+
+/**
+ * Guess how pasted text separates cards, and terms from definitions.
+ * Several lines mean one card per line; a single line with semicolons means one
+ * card per semicolon. The term separator is the one that splits the most cards
+ * into a term and a definition. A tie goes to tab, then dash, then comma, because
+ * commas often appear inside definitions.
+ */
+export function detectSeparators(text: string): {
+    cardSeparator: CardSeparator;
+    lineSeparator: LineSeparator;
+} {
+    const nonEmptyLines = text
+        .split(lineSplitters.newline)
+        .filter((line) => line.trim() !== '');
+    const lineSeparator: LineSeparator =
+        nonEmptyLines.length <= 1 && text.includes(';')
+            ? 'semicolon'
+            : 'newline';
+    const cards = text
+        .split(lineSplitters[lineSeparator])
+        .filter((card) => card.trim() !== '');
+
+    let best: CardSeparator = 'tab';
+    let bestCount = 0;
+
+    for (const separator of ['tab', 'dash', 'comma'] as const) {
+        const count = cards.filter((card) => {
+            const match = termSeparators[separator].exec(card);
+
+            return (
+                match !== null &&
+                card.slice(0, match.index).trim() !== '' &&
+                card.slice(match.index + match[0].length).trim() !== ''
+            );
+        }).length;
+
+        if (count > bestCount) {
+            best = separator;
+            bestCount = count;
+        }
+    }
+
+    return { cardSeparator: best, lineSeparator };
+}
+
 /**
  * Turn pasted text into term and definition pairs.
  */
@@ -17,7 +67,7 @@ export function parseCards(
     cardSeparator: CardSeparator,
     lineSeparator: LineSeparator,
 ): { term: string; definition: string }[] {
-    const lines = text.split(lineSeparator === 'newline' ? /\r?\n/ : /;/);
+    const lines = text.split(lineSplitters[lineSeparator]);
 
     return lines
         .map((line) => {

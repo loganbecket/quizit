@@ -6,7 +6,7 @@ import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { parseCards } from '@/lib/study';
+import { detectSeparators, parseCards } from '@/lib/study';
 import type { CardSeparator, LineSeparator } from '@/lib/study';
 import { show, store, update } from '@/routes/sets';
 import type { CardDraft, StudyCard, StudySet } from '@/types';
@@ -53,23 +53,78 @@ const cardsError = computed(() => {
 
 const showImport = ref(false);
 const importText = ref('');
-const cardSeparator = ref<CardSeparator>('tab');
-const lineSeparator = ref<LineSeparator>('newline');
+const cardSeparator = ref<CardSeparator | 'auto'>('auto');
+const lineSeparator = ref<LineSeparator | 'auto'>('auto');
 
-const importedCards = computed(() =>
-    parseCards(importText.value, cardSeparator.value, lineSeparator.value),
+const detected = computed(() => detectSeparators(importText.value));
+
+const usedCardSeparator = computed<CardSeparator>(() =>
+    cardSeparator.value === 'auto'
+        ? detected.value.cardSeparator
+        : cardSeparator.value,
 );
 
-const cardSeparatorOptions: { value: CardSeparator; label: string }[] = [
-    { value: 'tab', label: 'Tab' },
-    { value: 'comma', label: 'Comma' },
-    { value: 'dash', label: 'Dash ( - )' },
+const usedLineSeparator = computed<LineSeparator>(() =>
+    lineSeparator.value === 'auto'
+        ? detected.value.lineSeparator
+        : lineSeparator.value,
+);
+
+const importedCards = computed(() =>
+    parseCards(
+        importText.value,
+        usedCardSeparator.value,
+        usedLineSeparator.value,
+    ),
+);
+
+const cardSeparatorLabels: Record<CardSeparator, string> = {
+    tab: 'Tab',
+    comma: 'Comma',
+    dash: 'Dash ( - )',
+};
+
+const lineSeparatorLabels: Record<LineSeparator, string> = {
+    newline: 'New line',
+    semicolon: 'Semicolon',
+};
+
+const cardSeparatorOptions: {
+    value: CardSeparator | 'auto';
+    label: string;
+}[] = [
+    { value: 'auto', label: 'Auto-detect' },
+    { value: 'tab', label: cardSeparatorLabels.tab },
+    { value: 'comma', label: cardSeparatorLabels.comma },
+    { value: 'dash', label: cardSeparatorLabels.dash },
 ];
 
-const lineSeparatorOptions: { value: LineSeparator; label: string }[] = [
-    { value: 'newline', label: 'New line' },
-    { value: 'semicolon', label: 'Semicolon' },
+const lineSeparatorOptions: {
+    value: LineSeparator | 'auto';
+    label: string;
+}[] = [
+    { value: 'auto', label: 'Auto-detect' },
+    { value: 'newline', label: lineSeparatorLabels.newline },
+    { value: 'semicolon', label: lineSeparatorLabels.semicolon },
 ];
+
+const detectedNames: Record<CardSeparator | LineSeparator, string> = {
+    tab: 'tab',
+    comma: 'comma',
+    dash: 'dash',
+    newline: 'new line',
+    semicolon: 'semicolon',
+};
+
+function optionLabel(
+    value: string,
+    detectedLabel: string,
+    label: string,
+): string {
+    return value === 'auto' && importText.value.trim() !== ''
+        ? `${label}: ${detectedLabel}`
+        : label;
+}
 
 function addImportedCards(): void {
     const drafts = importedCards.value.map((card) =>
@@ -198,7 +253,13 @@ function submit(): void {
                             name="card-separator"
                             :value="option.value"
                         />
-                        {{ option.label }}
+                        {{
+                            optionLabel(
+                                option.value,
+                                detectedNames[detected.cardSeparator],
+                                option.label,
+                            )
+                        }}
                     </label>
                 </fieldset>
                 <fieldset class="grid gap-2">
@@ -214,7 +275,13 @@ function submit(): void {
                             name="line-separator"
                             :value="option.value"
                         />
-                        {{ option.label }}
+                        {{
+                            optionLabel(
+                                option.value,
+                                detectedNames[detected.lineSeparator],
+                                option.label,
+                            )
+                        }}
                     </label>
                 </fieldset>
             </div>

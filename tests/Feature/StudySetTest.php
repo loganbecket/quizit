@@ -143,6 +143,7 @@ test('users cannot see or change another user\'s set', function (string $method,
     'edit' => ['get', 'sets.edit'],
     'flashcards' => ['get', 'sets.flashcards'],
     'test' => ['get', 'sets.test'],
+    'results' => ['get', 'sets.results'],
     'update' => ['put', 'sets.update'],
     'delete' => ['delete', 'sets.destroy'],
 ]);

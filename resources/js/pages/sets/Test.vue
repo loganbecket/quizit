@@ -1,22 +1,30 @@
 <script setup lang="ts">
 import { Head, Link, router, setLayoutProps } from '@inertiajs/vue3';
-import { Check, RotateCcw, X } from '@lucide/vue';
+import { Check, RotateCcw, Sparkles, X } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Spinner } from '@/components/ui/spinner';
 import { shuffle } from '@/lib/study';
 import {
     buildQuestions,
+    evenMix,
     groupQuestions,
     isCorrect,
+    mixCounts,
     questionKinds,
 } from '@/lib/testQuestions';
-import type { AnswerSide, Question, QuestionKind } from '@/lib/testQuestions';
+import type {
+    AnswerSide,
+    Question,
+    QuestionKind,
+    QuestionMix,
+} from '@/lib/testQuestions';
 import { dashboard } from '@/routes';
 import { show, test } from '@/routes/sets';
 import { store as storeTestAttempt } from '@/routes/sets/test-attempts';
+import { grade as gradeWrittenAnswers } from '@/routes/sets/written-answers';
 import type { StudyCard, StudySet } from '@/types';
 
 const props = defineProps<{
@@ -35,41 +43,97 @@ setLayoutProps({
 const settingsKey = 'quizit.test-settings';
 const allKinds = questionKinds.map(({ kind }) => kind);
 
-function loadSettings(): { answerSide: AnswerSide; kinds: QuestionKind[] } {
+function loadSettings(): { answerSide: AnswerSide; mix: QuestionMix } {
     try {
         const saved = JSON.parse(localStorage.getItem(settingsKey) ?? '{}');
-        const kinds = Array.isArray(saved.kinds)
-            ? allKinds.filter((kind) => saved.kinds.includes(kind))
-            : [];
+        const answerSide: AnswerSide =
+            saved.answerSide === 'definition' ? 'definition' : 'term';
 
-        return {
-            answerSide:
-                saved.answerSide === 'definition' ? 'definition' : 'term',
-            kinds: kinds.length ? kinds : allKinds,
-        };
+        if (saved.mix && typeof saved.mix === 'object') {
+            const mix = Object.fromEntries(
+                allKinds.map((kind) => [
+                    kind,
+                    Math.min(100, Math.max(0, Number(saved.mix[kind]) || 0)),
+                ]),
+            ) as QuestionMix;
+
+            if (allKinds.some((kind) => mix[kind] > 0)) {
+                return { answerSide, mix: balanceMix(mix) };
+            }
+        }
+
+        // Settings saved before the sliders listed the kinds that were turned on.
+        if (Array.isArray(saved.kinds) && saved.kinds.length) {
+            const kinds = allKinds.filter((kind) => saved.kinds.includes(kind));
+
+            if (kinds.length) {
+                return {
+                    answerSide,
+                    mix: balanceMix(
+                        Object.fromEntries(
+                            allKinds.map((kind) => [
+                                kind,
+                                kinds.includes(kind) ? 1 : 0,
+                            ]),
+                        ) as QuestionMix,
+                    ),
+                };
+            }
+        }
+
+        return { answerSide, mix: { ...evenMix } };
     } catch {
-        return { answerSide: 'term', kinds: allKinds };
+        return { answerSide: 'term', mix: { ...evenMix } };
     }
+}
+
+/**
+ * Scale a mix so that its sliders add up to exactly 100.
+ */
+function balanceMix(mix: QuestionMix): QuestionMix {
+    const total = allKinds.reduce((sum, kind) => sum + mix[kind], 0);
+
+    if (total === 0) {
+        return { ...evenMix };
+    }
+
+    const balanced = Object.fromEntries(
+        allKinds.map((kind) => [kind, Math.round((mix[kind] / total) * 100)]),
+    ) as QuestionMix;
+    const largest = [...allKinds].sort((a, b) => balanced[b] - balanced[a])[0];
+    balanced[largest] +=
+        100 - allKinds.reduce((sum, kind) => sum + balanced[kind], 0);
+
+    return balanced;
 }
 
 const savedSettings = loadSettings();
 const answerSide = ref<AnswerSide>(savedSettings.answerSide);
-const enabledKinds = ref<QuestionKind[]>(savedSettings.kinds);
+const mix = ref<QuestionMix>(savedSettings.mix);
 const questionLimit = ref<number>(props.cards.length);
 const questions = ref<Question[]>([]);
 const answers = ref<Record<string, string>>({});
 const isSubmitted = ref(false);
+const isGrading = ref(false);
+// Typed answers that the local model accepted although they don't match exactly.
+const acceptedByGrader = ref<Record<string, boolean>>({});
+const graderUnavailable = ref(false);
 const isStarted = ref(false);
 
-watch([answerSide, enabledKinds], () => {
-    localStorage.setItem(
-        settingsKey,
-        JSON.stringify({
-            answerSide: answerSide.value,
-            kinds: enabledKinds.value,
-        }),
-    );
-});
+watch(
+    [answerSide, mix],
+    () => {
+        localStorage.setItem(
+            settingsKey,
+            JSON.stringify({ answerSide: answerSide.value, mix: mix.value }),
+        );
+    },
+    { deep: true },
+);
+
+const plannedCounts = computed(() =>
+    mixCounts(Math.min(questionLimit.value, props.cards.length), mix.value),
+);
 
 const questionLimitOptions = computed(() => {
     const options = [10, 20, 30].filter((count) => count < props.cards.length);
@@ -96,15 +160,12 @@ const answeredCount = computed(
 );
 
 const correctCount = computed(
-    () =>
-        questions.value.filter((question) =>
-            isCorrect(question, answers.value[question.key]),
-        ).length,
+    () => questions.value.filter((question) => isRight(question)).length,
 );
 
 const missedCards = computed(() =>
     questions.value
-        .filter((question) => !isCorrect(question, answers.value[question.key]))
+        .filter((question) => !isRight(question))
         .map((question) => question.card),
 );
 
@@ -120,13 +181,38 @@ const answerLabel = computed(() =>
     answerSide.value === 'term' ? 'Term' : 'Definition',
 );
 
-function toggleKind(kind: QuestionKind, enabled: boolean): void {
-    enabledKinds.value = enabled
-        ? allKinds.filter(
-              (candidate) =>
-                  candidate === kind || enabledKinds.value.includes(candidate),
-          )
-        : enabledKinds.value.filter((candidate) => candidate !== kind);
+/**
+ * Move one slider and share the rest of the 100 among the others, keeping
+ * their proportions. If the others are all at zero, they share it evenly.
+ */
+function setMix(kind: QuestionKind, value: number): void {
+    const others = allKinds.filter((candidate) => candidate !== kind);
+    const othersTotal = others.reduce(
+        (sum, candidate) => sum + mix.value[candidate],
+        0,
+    );
+    const rest = 100 - value;
+    const next = { ...mix.value, [kind]: value };
+
+    others.forEach((candidate) => {
+        next[candidate] =
+            othersTotal === 0
+                ? rest / others.length
+                : (mix.value[candidate] / othersTotal) * rest;
+    });
+
+    const rounded = Object.fromEntries(
+        allKinds.map((candidate) => [candidate, Math.round(next[candidate])]),
+    ) as QuestionMix;
+    const largestOther = [...others].sort((a, b) => rounded[b] - rounded[a])[0];
+    rounded[largestOther] +=
+        100 - allKinds.reduce((sum, candidate) => sum + rounded[candidate], 0);
+
+    mix.value = rounded;
+}
+
+function countLabel(count: number): string {
+    return `${count} ${count === 1 ? 'question' : 'questions'}`;
 }
 
 function startTest(cards: StudyCard[], limit: number): void {
@@ -135,10 +221,12 @@ function startTest(cards: StudyCard[], limit: number): void {
         props.cards,
         {
             answerSide: answerSide.value,
-            kinds: enabledKinds.value,
+            mix: mix.value,
         },
     );
     answers.value = {};
+    acceptedByGrader.value = {};
+    graderUnavailable.value = false;
     isSubmitted.value = false;
     isStarted.value = true;
     window.scrollTo({ top: 0 });
@@ -150,15 +238,89 @@ function setAnswer(question: Question, answer: string): void {
     }
 }
 
-function submitTest(): void {
+function isRight(question: Question): boolean {
+    return (
+        isCorrect(question, answers.value[question.key]) ||
+        acceptedByGrader.value[question.key] === true
+    );
+}
+
+function xsrfToken(): string {
+    const match = document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/);
+
+    return match ? decodeURIComponent(match[1]) : '';
+}
+
+/**
+ * Ask the local model about typed answers that don't match the answer key exactly.
+ * If it is unavailable, those answers stay wrong and the results say so.
+ */
+async function gradeTypedAnswers(): Promise<void> {
+    const toCheck = questions.value.filter(
+        (question) =>
+            question.kind === 'written' &&
+            !isSkipped(question) &&
+            !isCorrect(question, answers.value[question.key]),
+    );
+
+    if (toCheck.length === 0) {
+        return;
+    }
+
+    try {
+        const response = await fetch(
+            gradeWrittenAnswers(props.studySet.id).url,
+            {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json',
+                    'X-XSRF-TOKEN': xsrfToken(),
+                },
+                body: JSON.stringify({
+                    answer_side: answerSide.value,
+                    answers: toCheck.map((question) => ({
+                        card_id: question.card.id,
+                        answer: answers.value[question.key],
+                    })),
+                }),
+            },
+        );
+        const result: { graded: boolean; results?: boolean[] } = response.ok
+            ? await response.json()
+            : { graded: false };
+
+        if (!result.graded || !result.results) {
+            graderUnavailable.value = true;
+
+            return;
+        }
+
+        toCheck.forEach((question, index) => {
+            if (result.results![index]) {
+                acceptedByGrader.value[question.key] = true;
+            }
+        });
+    } catch {
+        graderUnavailable.value = true;
+    }
+}
+
+async function submitTest(): Promise<void> {
+    isGrading.value = true;
+    await gradeTypedAnswers();
+    isGrading.value = false;
     isSubmitted.value = true;
     window.scrollTo({ top: 0, behavior: 'smooth' });
 
     router.post(
         storeTestAttempt(props.studySet.id).url,
         {
-            question_count: questions.value.length,
-            correct_count: correctCount.value,
+            answers: questions.value.map((question) => ({
+                card_id: question.card.id,
+                kind: question.kind,
+                correct: isRight(question),
+            })),
         },
         { preserveState: true, preserveScroll: true },
     );
@@ -201,7 +363,7 @@ function resultClass(question: Question): string {
         return '';
     }
 
-    return isCorrect(question, answers.value[question.key])
+    return isRight(question)
         ? 'border-green-600 bg-green-50 dark:bg-green-950/40'
         : 'border-red-600 bg-red-50 dark:bg-red-950/40';
 }
@@ -230,35 +392,68 @@ function isSkipped(question: Question): boolean {
             <div>
                 <h2 class="text-lg font-semibold">Set up your test</h2>
                 <p class="text-sm text-muted-foreground">
-                    Choose the kinds of questions. You can retake the test as
-                    many times as you want.
+                    Choose the mix of questions. You can retake the test as many
+                    times as you want.
                 </p>
             </div>
 
             <fieldset class="grid gap-2">
-                <legend class="mb-2 text-sm font-medium">Question types</legend>
-                <div class="grid gap-3 sm:grid-cols-2">
-                    <Label
+                <div class="mb-2 flex items-center justify-between gap-4">
+                    <legend class="text-sm font-medium">Question mix</legend>
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        @click="mix = { ...evenMix }"
+                    >
+                        Even mix
+                    </Button>
+                </div>
+                <div class="grid gap-4">
+                    <div
                         v-for="{ kind, label } in questionKinds"
                         :key="kind"
-                        :for="`kind-${kind}`"
-                        class="flex items-center gap-3 rounded-lg border p-3 font-normal"
+                        class="grid gap-2"
                     >
-                        <Checkbox
-                            :id="`kind-${kind}`"
-                            :model-value="enabledKinds.includes(kind)"
-                            @update:model-value="
-                                (value) => toggleKind(kind, value === true)
+                        <div
+                            class="flex items-baseline justify-between gap-4 text-sm"
+                        >
+                            <Label :for="`mix-${kind}`">{{ label }}</Label>
+                            <span
+                                class="text-muted-foreground tabular-nums"
+                                :class="mix[kind] === 0 ? 'opacity-60' : ''"
+                            >
+                                <span class="font-medium text-foreground"
+                                    >{{ mix[kind] }}%</span
+                                >
+                                · {{ countLabel(plannedCounts[kind]) }}
+                            </span>
+                        </div>
+                        <input
+                            :id="`mix-${kind}`"
+                            type="range"
+                            min="0"
+                            max="100"
+                            step="5"
+                            class="w-full accent-primary"
+                            :value="mix[kind]"
+                            :aria-valuetext="`${mix[kind]}%, ${countLabel(plannedCounts[kind])}`"
+                            @input="
+                                setMix(
+                                    kind,
+                                    Number(
+                                        ($event.target as HTMLInputElement)
+                                            .value,
+                                    ),
+                                )
                             "
                         />
-                        <span>{{ label }}</span>
-                    </Label>
+                    </div>
                 </div>
-                <p
-                    v-if="enabledKinds.length === 0"
-                    class="text-sm text-red-600"
-                >
-                    Choose at least one question type.
+                <p class="text-sm text-muted-foreground">
+                    The sliders always add up to 100%. Moving one shares the
+                    rest among the others. Set a slider to 0 to leave that type
+                    out.
                 </p>
             </fieldset>
 
@@ -304,7 +499,7 @@ function isSkipped(question: Question): boolean {
             <div>
                 <Button
                     size="lg"
-                    :disabled="enabledKinds.length === 0"
+                    :disabled="allKinds.every((kind) => mix[kind] === 0)"
                     @click="startTest(cards, questionLimit)"
                     >Start test</Button
                 >
@@ -321,6 +516,13 @@ function isSkipped(question: Question): boolean {
                     <p class="text-4xl font-semibold">{{ scorePercent }}%</p>
                     <p class="text-muted-foreground">
                         {{ correctCount }} of {{ questions.length }} correct
+                    </p>
+                    <p
+                        v-if="graderUnavailable"
+                        class="mt-2 text-sm text-amber-700 dark:text-amber-400"
+                    >
+                        The answer checker wasn't available, so typed answers
+                        had to match the answer key exactly.
                     </p>
                 </div>
                 <div class="flex flex-wrap gap-2">
@@ -427,10 +629,7 @@ function isSkipped(question: Question): boolean {
                                 </option>
                             </select>
                             <p
-                                v-if="
-                                    isSubmitted &&
-                                    !isCorrect(question, answers[question.key])
-                                "
+                                v-if="isSubmitted && !isRight(question)"
                                 class="text-sm sm:col-span-2"
                             >
                                 Correct answer:
@@ -559,11 +758,23 @@ function isSkipped(question: Question): boolean {
                                 <p
                                     v-if="
                                         isSubmitted &&
-                                        !isCorrect(
-                                            question,
-                                            answers[question.key],
-                                        )
+                                        acceptedByGrader[question.key]
                                     "
+                                    class="flex items-center gap-1.5 text-sm"
+                                >
+                                    <Sparkles
+                                        class="size-4 shrink-0 text-green-600"
+                                    />
+                                    <span
+                                        >Accepted as close enough. The answer
+                                        key says:
+                                        <span class="font-medium">{{
+                                            question.correctAnswer
+                                        }}</span></span
+                                    >
+                                </p>
+                                <p
+                                    v-if="isSubmitted && !isRight(question)"
                                     class="text-sm"
                                 >
                                     Correct answer:
@@ -591,7 +802,10 @@ function isSkipped(question: Question): boolean {
                 <span class="text-sm text-muted-foreground">
                     {{ answeredCount }} of {{ questions.length }} answered
                 </span>
-                <Button size="lg" @click="submitTest">Submit test</Button>
+                <Button size="lg" :disabled="isGrading" @click="submitTest">
+                    <Spinner v-if="isGrading" />
+                    {{ isGrading ? 'Checking typed answers…' : 'Submit test' }}
+                </Button>
             </div>
         </template>
     </div>

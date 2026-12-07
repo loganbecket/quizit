@@ -6,6 +6,7 @@ use App\Http\Requests\StudySetRequest;
 use App\Models\Card;
 use App\Models\StudySet;
 use App\Models\TestAttempt;
+use App\Models\TestAttemptAnswer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -71,12 +72,71 @@ class StudySetController extends Controller
     {
         Gate::authorize('view', $studySet);
 
-        $testAttempts = $studySet->testAttempts()->limit(10)->get();
-
         return Inertia::render('sets/Show', [
             'studySet' => $this->formatStudySet($studySet),
             'cards' => $this->formatCards($studySet),
-            'testAttempts' => $testAttempts->map(fn (TestAttempt $testAttempt): ?array => $this->formatAttempt($testAttempt)),
+            'testCount' => $studySet->testAttempts()->count(),
+            'lastScore' => $this->formatAttempt($studySet->testAttempts()->first()),
+        ]);
+    }
+
+    /**
+     * Show the results dashboard for a study set: scores over time, accuracy by
+     * question type, and the cards that are missed most.
+     */
+    public function results(StudySet $studySet): Response
+    {
+        Gate::authorize('view', $studySet);
+
+        $attempts = $studySet->testAttempts()->with('answers')->get()->reverse()->values();
+        $answers = $attempts->flatMap(fn (TestAttempt $attempt) => $attempt->answers);
+        $percents = $attempts->map(fn (TestAttempt $attempt): int => $this->percent($attempt->correct_count, $attempt->question_count));
+
+        $byKind = collect(TestAttemptAnswer::KINDS)
+            ->map(fn (string $kind): array => [
+                'kind' => $kind,
+                'correct' => $answers->where('question_kind', $kind)->where('correct', true)->count(),
+                'total' => $answers->where('question_kind', $kind)->count(),
+            ])
+            ->filter(fn (array $row): bool => $row['total'] > 0)
+            ->values();
+
+        // Group by term, not card, because editing a set replaces its cards.
+        $cardsToReview = $answers
+            ->groupBy(fn (TestAttemptAnswer $answer): string => mb_strtolower(trim($answer->term)))
+            ->map(function ($termAnswers): array {
+                $latest = $termAnswers->last();
+
+                return [
+                    'term' => $latest->term,
+                    'definition' => $latest->definition,
+                    'asked' => $termAnswers->count(),
+                    'missed' => $termAnswers->where('correct', false)->count(),
+                    'last_correct' => $latest->correct,
+                ];
+            })
+            ->filter(fn (array $row): bool => $row['missed'] > 0)
+            ->sortBy([
+                fn (array $a, array $b): int => $b['missed'] / $b['asked'] <=> $a['missed'] / $a['asked'],
+                fn (array $a, array $b): int => $b['missed'] <=> $a['missed'],
+            ])
+            ->take(10)
+            ->values();
+
+        return Inertia::render('sets/Results', [
+            'studySet' => $this->formatStudySet($studySet),
+            'attempts' => $attempts->map(fn (TestAttempt $attempt): array => [
+                ...$this->formatAttempt($attempt),
+                'kinds' => $attempt->answers->pluck('question_kind')->unique()->values(),
+            ]),
+            'stats' => [
+                'tests_taken' => $attempts->count(),
+                'latest' => $percents->last(),
+                'best' => $percents->max(),
+                'average' => $percents->isEmpty() ? null : (int) round($percents->avg()),
+            ],
+            'byKind' => $byKind,
+            'cardsToReview' => $cardsToReview,
         ]);
     }
 
@@ -179,6 +239,14 @@ class StudySetController extends Controller
                 'definition' => $card->definition,
             ])
             ->all();
+    }
+
+    /**
+     * Turn a score into a whole percentage.
+     */
+    private function percent(int $correct, int $total): int
+    {
+        return $total === 0 ? 0 : (int) round($correct / $total * 100);
     }
 
     /**

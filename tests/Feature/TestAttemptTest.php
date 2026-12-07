@@ -1,62 +1,159 @@
 <?php
 
 use App\Models\StudySet;
+use App\Models\TestAttempt;
 use App\Models\User;
+use Illuminate\Testing\TestResponse;
+use Inertia\Testing\AssertableInertia as Assert;
 
-test('finishing a test records the score', function () {
-    $user = User::factory()->create();
+function setWithTerms(User $user, array $terms): StudySet
+{
     $studySet = StudySet::factory()->for($user)->create();
 
-    $this->actingAs($user)
-        ->post(route('sets.test-attempts.store', $studySet), [
-            'question_count' => 10,
-            'correct_count' => 8,
-        ])
-        ->assertRedirect();
+    foreach ($terms as $position => $term) {
+        $studySet->cards()->create(['term' => $term, 'definition' => "Meaning of {$term}", 'position' => $position + 1]);
+    }
+
+    return $studySet;
+}
+
+/**
+ * @param  array<string, bool>  $results  term => correct
+ */
+function recordTest(StudySet $studySet, array $results, string $kind = 'multiple_choice'): TestResponse
+{
+    $cards = $studySet->cards()->get()->keyBy('term');
+
+    return test()->post(route('sets.test-attempts.store', $studySet), [
+        'answers' => collect($results)->map(fn (bool $correct, string $term) => [
+            'card_id' => $cards[$term]->id,
+            'kind' => $kind,
+            'correct' => $correct,
+        ])->values()->all(),
+    ]);
+}
+
+test('finishing a test records the score and each answer', function () {
+    $user = User::factory()->create();
+    $studySet = setWithTerms($user, ['Apollo', 'Stola', 'Medusa']);
+
+    $this->actingAs($user);
+    recordTest($studySet, ['Apollo' => true, 'Stola' => false, 'Medusa' => true], 'written')->assertRedirect();
 
     $testAttempt = $studySet->testAttempts()->sole();
     expect($testAttempt->user_id)->toBe($user->id)
-        ->and($testAttempt->correct_count)->toBe(8)
-        ->and($testAttempt->question_count)->toBe(10);
+        ->and($testAttempt->correct_count)->toBe(2)
+        ->and($testAttempt->question_count)->toBe(3)
+        ->and($testAttempt->answers()->where('correct', false)->sole()->only(['term', 'definition', 'question_kind']))
+        ->toBe(['term' => 'Stola', 'definition' => 'Meaning of Stola', 'question_kind' => 'written']);
 });
 
-test('a test can be taken more than once', function () {
+test('answer history survives editing the set', function () {
     $user = User::factory()->create();
-    $studySet = StudySet::factory()->for($user)->create();
+    $studySet = setWithTerms($user, ['Apollo', 'Stola']);
 
-    foreach ([5, 9] as $correctCount) {
-        $this->actingAs($user)->post(route('sets.test-attempts.store', $studySet), [
-            'question_count' => 10,
-            'correct_count' => $correctCount,
-        ]);
-    }
+    $this->actingAs($user);
+    recordTest($studySet, ['Apollo' => false, 'Stola' => true]);
+    $studySet->replaceCards([['term' => 'Apollo', 'definition' => 'Sun god'], ['term' => 'Stola', 'definition' => 'Dress']]);
 
-    expect($studySet->testAttempts()->pluck('correct_count')->all())->toBe([9, 5]);
+    $answer = TestAttempt::sole()->answers()->where('term', 'Apollo')->sole();
+    expect($answer->card_id)->toBeNull()
+        ->and($answer->correct)->toBeFalse();
 });
 
-test('the score cannot be higher than the number of questions', function () {
+test('a test needs valid answers', function (array $answers) {
     $user = User::factory()->create();
-    $studySet = StudySet::factory()->for($user)->create();
+    $studySet = setWithTerms($user, ['Apollo', 'Stola']);
+
+    $this->actingAs($user)
+        ->post(route('sets.test-attempts.store', $studySet), ['answers' => $answers])
+        ->assertSessionHasErrors();
+
+    expect($studySet->testAttempts()->count())->toBe(0);
+})->with([
+    'no answers' => [[]],
+    'unknown kind' => [[['card_id' => 1, 'kind' => 'essay', 'correct' => true]]],
+    'missing result' => [[['card_id' => 1, 'kind' => 'written']]],
+]);
+
+test('answers must belong to the set', function () {
+    $user = User::factory()->create();
+    $studySet = setWithTerms($user, ['Apollo']);
+    $otherCard = setWithTerms(User::factory()->create(), ['Zeus'])->cards()->first();
 
     $this->actingAs($user)
         ->post(route('sets.test-attempts.store', $studySet), [
-            'question_count' => 5,
-            'correct_count' => 6,
+            'answers' => [['card_id' => $otherCard->id, 'kind' => 'written', 'correct' => true]],
         ])
-        ->assertSessionHasErrors('correct_count');
+        ->assertUnprocessable();
 
-    expect($studySet->testAttempts()->count())->toBe(0);
+    expect(TestAttempt::count())->toBe(0);
 });
 
 test('users cannot record scores on another user\'s set', function () {
-    $studySet = StudySet::factory()->create();
+    $studySet = setWithTerms(User::factory()->create(), ['Apollo']);
 
-    $this->actingAs(User::factory()->create())
-        ->post(route('sets.test-attempts.store', $studySet), [
-            'question_count' => 5,
-            'correct_count' => 5,
-        ])
-        ->assertForbidden();
+    $this->actingAs(User::factory()->create());
+    recordTest($studySet, ['Apollo' => true])->assertForbidden();
 
-    expect($studySet->testAttempts()->count())->toBe(0);
+    expect(TestAttempt::count())->toBe(0);
+});
+
+test('the results page summarizes scores, question types, and missed cards', function () {
+    $user = User::factory()->create();
+    $studySet = setWithTerms($user, ['Apollo', 'Stola', 'Medusa', 'Icarus']);
+
+    $this->actingAs($user);
+    recordTest($studySet, ['Apollo' => false, 'Stola' => false, 'Medusa' => true, 'Icarus' => true]);
+    $this->travel(1)->day();
+    recordTest($studySet, ['Apollo' => false, 'Stola' => true, 'Medusa' => true, 'Icarus' => true], 'written');
+
+    $this->get(route('sets.results', $studySet))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('sets/Results')
+            ->has('attempts', 2)
+            ->where('attempts.0.correct_count', 2)
+            ->where('attempts.1.correct_count', 3)
+            ->where('attempts.1.kinds', ['written'])
+            ->where('stats', ['tests_taken' => 2, 'latest' => 75, 'best' => 75, 'average' => 63])
+            ->where('byKind', [
+                ['kind' => 'multiple_choice', 'correct' => 2, 'total' => 4],
+                ['kind' => 'written', 'correct' => 3, 'total' => 4],
+            ])
+            ->has('cardsToReview', 2)
+            ->where('cardsToReview.0.term', 'Apollo')
+            ->where('cardsToReview.0.missed', 2)
+            ->where('cardsToReview.0.asked', 2)
+            ->where('cardsToReview.1.term', 'Stola')
+            ->where('cardsToReview.1.last_correct', true)
+        );
+});
+
+test('the results page works before any test is taken', function () {
+    $user = User::factory()->create();
+    $studySet = setWithTerms($user, ['Apollo']);
+
+    $this->actingAs($user)
+        ->get(route('sets.results', $studySet))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('attempts', 0)
+            ->where('stats', ['tests_taken' => 0, 'latest' => null, 'best' => null, 'average' => null])
+            ->has('cardsToReview', 0)
+        );
+});
+
+test('the set page shows the test count and last score', function () {
+    $user = User::factory()->create();
+    $studySet = setWithTerms($user, ['Apollo', 'Stola']);
+
+    $this->actingAs($user);
+    recordTest($studySet, ['Apollo' => true, 'Stola' => false]);
+
+    $this->get(route('sets.show', $studySet))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('testCount', 1)
+            ->where('lastScore.correct_count', 1)
+        );
 });

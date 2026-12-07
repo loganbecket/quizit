@@ -4,10 +4,20 @@ import {
     buildQuestions,
     groupQuestions,
     isCorrect,
+    mixCounts,
     normalizeAnswer,
 } from '@/lib/testQuestions';
-import type { Question } from '@/lib/testQuestions';
+import type { Question, QuestionKind, QuestionMix } from '@/lib/testQuestions';
 import type { StudyCard } from '@/types';
+
+function only(...kinds: QuestionKind[]): QuestionMix {
+    return {
+        true_false: kinds.includes('true_false') ? 50 : 0,
+        multiple_choice: kinds.includes('multiple_choice') ? 50 : 0,
+        matching: kinds.includes('matching') ? 50 : 0,
+        written: kinds.includes('written') ? 50 : 0,
+    };
+}
 
 const cards: StudyCard[] = Array.from({ length: 12 }, (_, index) => ({
     id: index + 1,
@@ -18,7 +28,7 @@ const cards: StudyCard[] = Array.from({ length: 12 }, (_, index) => ({
 describe('assignKinds', () => {
     it('splits cards evenly in display order', () => {
         expect(
-            assignKinds(6, ['written', 'true_false', 'multiple_choice']),
+            assignKinds(6, only('written', 'true_false', 'multiple_choice')),
         ).toEqual([
             'true_false',
             'true_false',
@@ -30,22 +40,108 @@ describe('assignKinds', () => {
     });
 
     it('never makes a matching group of one card when another kind is on', () => {
-        expect(assignKinds(3, ['multiple_choice', 'matching'])).toEqual([
+        expect(assignKinds(3, only('multiple_choice', 'matching'))).toEqual([
             'multiple_choice',
             'matching',
             'matching',
         ]);
-        expect(assignKinds(2, ['multiple_choice', 'matching'])).toEqual([
+        expect(assignKinds(2, only('multiple_choice', 'matching'))).toEqual([
             'multiple_choice',
             'multiple_choice',
         ]);
-        expect(assignKinds(1, ['multiple_choice', 'matching'])).toEqual([
+        expect(assignKinds(1, only('multiple_choice', 'matching'))).toEqual([
             'multiple_choice',
         ]);
     });
 
     it('allows a single matching card when matching is the only kind', () => {
-        expect(assignKinds(1, ['matching'])).toEqual(['matching']);
+        expect(assignKinds(1, only('matching'))).toEqual(['matching']);
+    });
+});
+
+describe('mixCounts', () => {
+    it('splits questions by the slider weights', () => {
+        expect(
+            mixCounts(20, {
+                true_false: 0,
+                multiple_choice: 60,
+                matching: 0,
+                written: 40,
+            }),
+        ).toEqual({
+            true_false: 0,
+            multiple_choice: 12,
+            matching: 0,
+            written: 8,
+        });
+    });
+
+    it('treats weights as relative and always adds up to the question count', () => {
+        const counts = mixCounts(10, {
+            true_false: 10,
+            multiple_choice: 10,
+            matching: 0,
+            written: 80,
+        });
+
+        expect(Object.values(counts).reduce((a, b) => a + b, 0)).toBe(10);
+        expect(counts).toEqual(
+            mixCounts(10, {
+                true_false: 1,
+                multiple_choice: 1,
+                matching: 0,
+                written: 8,
+            }),
+        );
+        expect(counts.written).toBe(8);
+    });
+
+    it('turns a one-card matching group into two by taking from the biggest kind', () => {
+        expect(
+            mixCounts(10, {
+                true_false: 10,
+                multiple_choice: 10,
+                matching: 10,
+                written: 70,
+            }),
+        ).toEqual({
+            true_false: 1,
+            multiple_choice: 1,
+            matching: 2,
+            written: 6,
+        });
+    });
+
+    it('gives a kind with a small weight no questions only when the rounding says so', () => {
+        expect(
+            mixCounts(10, {
+                true_false: 5,
+                multiple_choice: 95,
+                matching: 0,
+                written: 0,
+            }),
+        ).toEqual({
+            true_false: 1,
+            multiple_choice: 9,
+            matching: 0,
+            written: 0,
+        });
+    });
+
+    it('gives nothing when every slider is at zero', () => {
+        expect(
+            mixCounts(10, {
+                true_false: 0,
+                multiple_choice: 0,
+                matching: 0,
+                written: 0,
+            }),
+        ).toEqual({
+            true_false: 0,
+            multiple_choice: 0,
+            matching: 0,
+            written: 0,
+        });
     });
 });
 
@@ -53,7 +149,7 @@ describe('buildQuestions', () => {
     it('makes one question per card with the chosen kinds', () => {
         const questions = buildQuestions(cards, cards, {
             answerSide: 'term',
-            kinds: ['true_false', 'multiple_choice', 'matching', 'written'],
+            mix: only('true_false', 'multiple_choice', 'matching', 'written'),
         });
 
         expect(questions).toHaveLength(cards.length);
@@ -71,7 +167,7 @@ describe('buildQuestions', () => {
     it('answers with the chosen side', () => {
         const [question] = buildQuestions([cards[0]], cards, {
             answerSide: 'definition',
-            kinds: ['written'],
+            mix: only('written'),
         });
 
         expect(question.prompt).toBe('term 1');
@@ -81,7 +177,7 @@ describe('buildQuestions', () => {
     it('gives multiple choice four different options including the answer', () => {
         for (const question of buildQuestions(cards, cards, {
             answerSide: 'term',
-            kinds: ['multiple_choice'],
+            mix: only('multiple_choice'),
         })) {
             if (question.kind !== 'multiple_choice') {
                 throw new Error('expected multiple choice');
@@ -96,7 +192,7 @@ describe('buildQuestions', () => {
     it('keeps matching groups to five cards that share their options', () => {
         const questions = buildQuestions(cards, cards, {
             answerSide: 'term',
-            kinds: ['matching'],
+            mix: only('matching'),
         });
         const blocks = groupQuestions(questions);
 
@@ -124,7 +220,7 @@ describe('buildQuestions', () => {
     it('adds wrong options so a small matching group is not a giveaway', () => {
         const [question] = buildQuestions([cards[0]], cards, {
             answerSide: 'term',
-            kinds: ['matching'],
+            mix: only('matching'),
         });
 
         expect(question.kind === 'matching' && question.options).toHaveLength(
@@ -137,7 +233,7 @@ describe('buildQuestions', () => {
 
         for (const question of buildQuestions(cards, cards, {
             answerSide: 'term',
-            kinds: ['true_false'],
+            mix: only('true_false'),
         })) {
             expect(
                 question.kind === 'true_false' &&
