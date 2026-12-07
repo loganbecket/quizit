@@ -87,8 +87,8 @@ function kindList(attempt: ResultAttempt): string {
                 <div>
                     <h2 class="text-lg font-semibold">Score over time</h2>
                     <p class="text-sm text-muted-foreground">
-                        Each point is one test. Open a test in the history
-                        below to review its answers.
+                        Each point is one test. Open a test in the history below
+                        to review its answers.
                     </p>
                 </div>
                 <ScoreChart :attempts="attempts" />

@@ -100,14 +100,23 @@ class StudySet extends Model
      */
     public function replaceCards(array $cards): void
     {
-        $this->cards()->delete();
+        // A card that keeps its term keeps its row, so its study history and star stay with it.
+        $existing = $this->cards()->orderBy('position')->get()
+            ->groupBy(fn (Card $card): string => mb_strtolower(trim($card->term)));
+        $kept = [];
 
-        $this->cards()->createMany(
-            collect($cards)->values()->map(fn (array $card, int $index): array => [
-                'term' => $card['term'],
-                'definition' => $card['definition'],
-                'position' => $index + 1,
-            ])->all(),
-        );
+        foreach (array_values($cards) as $index => $card) {
+            $match = $existing->get(mb_strtolower(trim($card['term'])))?->first(fn (Card $candidate): bool => ! in_array($candidate->id, $kept, true));
+            $attributes = ['term' => $card['term'], 'definition' => $card['definition'], 'position' => $index + 1];
+
+            if ($match !== null) {
+                $match->update($attributes);
+                $kept[] = $match->id;
+            } else {
+                $kept[] = $this->cards()->create($attributes)->id;
+            }
+        }
+
+        $this->cards()->whereNotIn('id', $kept)->delete();
     }
 }

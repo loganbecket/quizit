@@ -23,6 +23,7 @@ const cards: DeckCard[] = Array.from({ length: 12 }, (_, index) => ({
     id: `c${index + 1}`,
     term: `term ${index + 1}`,
     definition: `definition ${index + 1}`,
+    knowledge: { score: 0.5, level: 'new' as const },
 }));
 
 describe('assignKinds', () => {

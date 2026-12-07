@@ -51,14 +51,23 @@ test('finishing a test records the score and each answer', function () {
 test('answer history survives editing the set', function () {
     $user = User::factory()->create();
     $studySet = setWithTerms($user, ['Apollo', 'Stola']);
+    $apolloId = $studySet->cards()->where('term', 'Apollo')->value('id');
 
     $this->actingAs($user);
     recordTest($studySet, ['Apollo' => false, 'Stola' => true]);
-    $studySet->replaceCards([['term' => 'Apollo', 'definition' => 'Sun god'], ['term' => 'Stola', 'definition' => 'Dress']]);
 
-    $answer = TestAttempt::sole()->answers()->where('term', 'Apollo')->sole();
-    expect($answer->card_id)->toBeNull()
-        ->and($answer->correct)->toBeFalse();
+    // A card whose term stays keeps its row and its history; a removed card loses the link.
+    $studySet->replaceCards([['term' => 'apollo ', 'definition' => 'Sun god'], ['term' => 'Medusa', 'definition' => 'Gorgon']]);
+
+    $apollo = TestAttempt::sole()->answers()->where('term', 'Apollo')->sole();
+    $stola = TestAttempt::sole()->answers()->where('term', 'Stola')->sole();
+    expect($apollo->card_id)->toBe($apolloId)
+        ->and($apollo->correct)->toBeFalse()
+        ->and($stola->card_id)->toBeNull()
+        ->and($studySet->cards()->orderBy('position')->get(['term', 'definition', 'position'])->toArray())->toBe([
+            ['term' => 'apollo ', 'definition' => 'Sun god', 'position' => 1],
+            ['term' => 'Medusa', 'definition' => 'Gorgon', 'position' => 2],
+        ]);
 });
 
 test('a test needs valid answers', function (array $answers) {
