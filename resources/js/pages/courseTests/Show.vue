@@ -5,6 +5,7 @@ import {
     GalleryHorizontal,
     GraduationCap,
     Pencil,
+    Puzzle,
     Trash2,
 } from '@lucide/vue';
 import Heading from '@/components/Heading.vue';
@@ -91,6 +92,16 @@ setLayoutProps({
                     <Link :href="deck.urls.learn">
                         <GraduationCap />
                         Learn
+                    </Link>
+                </Button>
+                <Button
+                    v-if="courseTest.term_count >= 2"
+                    variant="outline"
+                    as-child
+                >
+                    <Link :href="deck.urls.match">
+                        <Puzzle />
+                        Match
                     </Link>
                 </Button>
                 <Button v-if="courseTest.term_count" variant="outline" as-child>

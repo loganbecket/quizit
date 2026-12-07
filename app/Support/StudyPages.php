@@ -4,7 +4,9 @@ namespace App\Support;
 
 use App\Ai\Agents\WrittenAnswerGrader;
 use App\Http\Requests\GradeWrittenAnswersRequest;
+use App\Http\Requests\MatchGameRequest;
 use App\Http\Requests\TestAttemptRequest;
+use App\Models\MatchGame;
 use App\Models\StudyEvent;
 use App\Models\TestAttempt;
 use App\Models\TestAttemptAnswer;
@@ -52,6 +54,54 @@ class StudyPages
         return Inertia::render('study/Learn', [
             'deck' => $deck->info(),
             'cards' => $deck->cards(request()->user()),
+        ]);
+    }
+
+    /**
+     * Show the timed matching game, with the student's best time on this deck.
+     */
+    public function match(StudyDeck $deck): Response|RedirectResponse
+    {
+        if ($deck->items->count() < 2) {
+            Inertia::flash('toast', ['type' => 'error', 'message' => __('Add at least two terms before playing match.')]);
+
+            return redirect($deck->urls['home']);
+        }
+
+        return Inertia::render('study/Match', [
+            'deck' => $deck->info(),
+            'cards' => $deck->cards(request()->user()),
+            'pairCount' => MatchGame::pairCountFor($deck),
+            'bestMilliseconds' => MatchGame::bestFor(request()->user(), $deck),
+            'penaltyMilliseconds' => MatchGame::PENALTY_MILLISECONDS,
+        ]);
+    }
+
+    /**
+     * Save a finished matching game and say whether it beat the student's best time.
+     */
+    public function storeMatch(MatchGameRequest $request, StudyDeck $deck): JsonResponse
+    {
+        // A board can be smaller than usual when cards in the deck share a term or definition.
+        $pairCount = $request->integer('pair_count');
+        abort_if($pairCount > MatchGame::pairCountFor($deck), 422, 'The game does not fit this deck.');
+
+        $previousBest = MatchGame::bestFor($request->user(), $deck, $pairCount);
+        $milliseconds = $request->integer('milliseconds');
+
+        MatchGame::create([
+            'user_id' => $request->user()->id,
+            'matchable_type' => $deck->testable->getMorphClass(),
+            'matchable_id' => $deck->testable->getKey(),
+            'pair_count' => $pairCount,
+            'milliseconds' => $milliseconds,
+            'mistakes' => $request->integer('mistakes'),
+        ]);
+
+        return response()->json([
+            'best_milliseconds' => min($milliseconds, $previousBest ?? $milliseconds),
+            'is_new_best' => $previousBest === null || $milliseconds < $previousBest,
+            'previous_best_milliseconds' => $previousBest,
         ]);
     }
 

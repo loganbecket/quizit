@@ -34,6 +34,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::delete('vocabulary/{vocabularyWord}', [VocabularyController::class, 'destroy'])->name('vocabulary.destroy');
     Route::get('courses/{course}/vocabulary/flashcards', [VocabularyController::class, 'flashcards'])->name('vocabulary.flashcards');
     Route::get('courses/{course}/vocabulary/learn', [VocabularyController::class, 'learn'])->name('vocabulary.learn');
+    Route::get('courses/{course}/vocabulary/match', [VocabularyController::class, 'match'])->name('vocabulary.match');
+    Route::post('courses/{course}/vocabulary/match-games', [VocabularyController::class, 'storeMatch'])->name('vocabulary.match-games.store');
     Route::get('courses/{course}/vocabulary/test', [VocabularyController::class, 'test'])->name('vocabulary.test');
     Route::get('courses/{course}/vocabulary/results', [VocabularyController::class, 'results'])->name('vocabulary.results');
     Route::post('courses/{course}/vocabulary/test-attempts', [TestAttemptController::class, 'storeForVocabulary'])->name('vocabulary.test-attempts.store');
@@ -49,6 +51,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::delete('course-tests/{courseTest}', [CourseTestController::class, 'destroy'])->name('course-tests.destroy');
     Route::get('course-tests/{courseTest}/flashcards', [CourseTestController::class, 'flashcards'])->name('course-tests.flashcards');
     Route::get('course-tests/{courseTest}/learn', [CourseTestController::class, 'learn'])->name('course-tests.learn');
+    Route::get('course-tests/{courseTest}/match', [CourseTestController::class, 'match'])->name('course-tests.match');
+    Route::post('course-tests/{courseTest}/match-games', [CourseTestController::class, 'storeMatch'])->name('course-tests.match-games.store');
     Route::get('course-tests/{courseTest}/take', [CourseTestController::class, 'test'])->name('course-tests.test');
     Route::post('course-tests/{courseTest}/test-attempts', [TestAttemptController::class, 'storeForCourseTest'])->name('course-tests.test-attempts.store');
     Route::post('course-tests/{courseTest}/written-answers/grade', [WrittenAnswerController::class, 'gradeForCourseTest'])
@@ -62,6 +66,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::patch('sets/{studySet}/placement', [SetPlacementController::class, 'update'])->name('sets.placement.update');
     Route::get('sets/{studySet}/flashcards', [StudySetController::class, 'flashcards'])->name('sets.flashcards');
     Route::get('sets/{studySet}/learn', [StudySetController::class, 'learn'])->name('sets.learn');
+    Route::get('sets/{studySet}/match', [StudySetController::class, 'match'])->name('sets.match');
+    Route::post('sets/{studySet}/match-games', [StudySetController::class, 'storeMatch'])->name('sets.match-games.store');
     Route::get('sets/{studySet}/test', [StudySetController::class, 'test'])->name('sets.test');
     Route::get('sets/{studySet}/results', [StudySetController::class, 'results'])->name('sets.results');
     Route::post('sets/{studySet}/test-attempts', [TestAttemptController::class, 'store'])->name('sets.test-attempts.store');

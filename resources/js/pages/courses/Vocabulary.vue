@@ -10,6 +10,7 @@ import {
     ListFilter,
     Pencil,
     Plus,
+    Puzzle,
     Search,
     Star,
     Trash2,
@@ -50,6 +51,7 @@ import {
     flashcards,
     index,
     learn,
+    match,
     results,
     store,
     test,
@@ -355,7 +357,7 @@ function deleteWord(word: VocabularyWord): void {
             description="Words for the whole course. Study them here, add them to sets, or include them in course tests."
         />
 
-        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <component
                 :is="words.length ? Link : 'div'"
                 :href="words.length ? flashcards(course.id).url : undefined"
@@ -389,6 +391,24 @@ function deleteWord(word: VocabularyWord): void {
                     <p class="font-semibold">Learn</p>
                     <p class="text-sm text-muted-foreground">
                         Short rounds on what you know least.
+                    </p>
+                </div>
+            </component>
+            <component
+                :is="words.length >= 2 ? Link : 'div'"
+                :href="words.length >= 2 ? match(course.id).url : undefined"
+                class="flex items-center gap-4 rounded-xl border bg-card p-5 shadow-xs transition"
+                :class="
+                    words.length >= 2
+                        ? 'hover:border-primary/40 hover:shadow-md'
+                        : 'opacity-50'
+                "
+            >
+                <Puzzle class="size-8 text-primary" />
+                <div>
+                    <p class="font-semibold">Match</p>
+                    <p class="text-sm text-muted-foreground">
+                        Pair words with meanings against the clock.
                     </p>
                 </div>
             </component>
