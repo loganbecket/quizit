@@ -25,6 +25,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
     Dialog,
+    DialogClose,
     DialogContent,
     DialogDescription,
     DialogFooter,
@@ -40,6 +41,7 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
+import { Spinner } from '@/components/ui/spinner';
 import { Label } from '@/components/ui/label';
 import { libraryCrumb } from '@/lib/breadcrumbs';
 import { knowledgeLevels } from '@/lib/knowledge';
@@ -336,15 +338,27 @@ const testErrors = computed(
     () => testForm.errors as Record<string, string | undefined>,
 );
 
-function deleteWord(word: VocabularyWord): void {
-    const inSets =
-        word.sets_count > 0
-            ? ` It is also removed from ${word.sets_count} ${word.sets_count === 1 ? 'set' : 'sets'}.`
-            : '';
+// The word that the delete dialog asks about. The dialog is open while this is set.
+const wordToDelete = ref<VocabularyWord | null>(null);
+const isDeleting = ref(false);
 
-    if (window.confirm(`Delete "${word.term}"?${inSets}`)) {
-        router.delete(destroy(word.id).url, { preserveScroll: true });
+function deleteWord(word: VocabularyWord): void {
+    wordToDelete.value = word;
+}
+
+function confirmDelete(): void {
+    const word = wordToDelete.value;
+
+    if (!word) {
+        return;
     }
+
+    router.delete(destroy(word.id).url, {
+        preserveScroll: true,
+        onStart: () => (isDeleting.value = true),
+        onSuccess: () => (wordToDelete.value = null),
+        onFinish: () => (isDeleting.value = false),
+    });
 }
 </script>
 
@@ -920,6 +934,46 @@ function deleteWord(word: VocabularyWord): void {
                         </Button>
                     </DialogFooter>
                 </form>
+            </DialogContent>
+        </Dialog>
+
+        <Dialog
+            :open="wordToDelete !== null"
+            @update:open="(open) => !open && (wordToDelete = null)"
+        >
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle
+                        >Delete "{{ wordToDelete?.term }}"?</DialogTitle
+                    >
+                    <DialogDescription>
+                        This removes the word from the course vocabulary.
+                        <template v-if="wordToDelete?.sets_count">
+                            It is also removed from
+                            {{ wordToDelete.sets_count }}
+                            {{
+                                wordToDelete.sets_count === 1 ? 'set' : 'sets'
+                            }}.
+                        </template>
+                        Past test scores stay.
+                    </DialogDescription>
+                </DialogHeader>
+                <DialogFooter class="gap-2">
+                    <DialogClose as-child>
+                        <Button type="button" variant="secondary">
+                            Cancel
+                        </Button>
+                    </DialogClose>
+                    <Button
+                        type="button"
+                        variant="destructive"
+                        :disabled="isDeleting"
+                        @click="confirmDelete"
+                    >
+                        <Spinner v-if="isDeleting" />
+                        Delete word
+                    </Button>
+                </DialogFooter>
             </DialogContent>
         </Dialog>
     </div>
