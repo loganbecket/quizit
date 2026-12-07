@@ -1,4 +1,4 @@
-import type { TestAttempt } from '@/types';
+import type { DeckCard, TestAttempt } from '@/types';
 
 export type CardSeparator = 'tab' | 'comma' | 'dash';
 export type LineSeparator = 'newline' | 'semicolon';
@@ -97,6 +97,34 @@ export function shuffle<T>(items: readonly T[]): T[] {
     }
 
     return copy;
+}
+
+/**
+ * How strongly a term is favored when a test or study round picks some of the deck.
+ * A term that the student knows well still turns up, about a third as often as a weak one.
+ */
+export function focusWeight(card: DeckCard): number {
+    return 0.25 + (1 - card.knowledge.score) * 1.5;
+}
+
+/**
+ * Pick `count` cards at random, favoring the ones that the student knows least. Each card
+ * gets a random key that grows with its weight, and the highest keys win, so no card is
+ * ever certain to be left out.
+ */
+export function pickFocused(
+    cards: readonly DeckCard[],
+    count: number,
+    random: () => number = Math.random,
+): DeckCard[] {
+    return cards
+        .map((card) => ({
+            card,
+            key: random() ** (1 / focusWeight(card)),
+        }))
+        .sort((a, b) => b.key - a.key)
+        .slice(0, count)
+        .map(({ card }) => card);
 }
 
 /**
