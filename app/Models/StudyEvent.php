@@ -19,12 +19,13 @@ use Illuminate\Support\Carbon;
  * @property string $source
  * @property string|null $question_kind
  * @property bool $correct
+ * @property string|null $level
  * @property Carbon|null $created_at
  */
-#[Fillable(['user_id', 'card_id', 'vocabulary_word_id', 'source', 'question_kind', 'correct'])]
+#[Fillable(['user_id', 'card_id', 'vocabulary_word_id', 'source', 'question_kind', 'correct', 'level'])]
 class StudyEvent extends Model
 {
-    public const SOURCES = ['test', 'learn', 'flashcards'];
+    public const SOURCES = ['test', 'learn', 'flashcards', 'manual'];
 
     public const UPDATED_AT = null;
 

@@ -57,6 +57,8 @@ final class StudyProgress
 
         $events = StudyEvent::query()
             ->where('user_id', $user->id)
+            // Setting a level by hand is not study.
+            ->where('source', '!=', 'manual')
             ->where('created_at', '>=', $since)
             ->selectRaw("$hour as hour")
             ->distinct()

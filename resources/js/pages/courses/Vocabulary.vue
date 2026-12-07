@@ -61,7 +61,12 @@ import {
     test,
     update,
 } from '@/routes/vocabulary';
-import type { NamedRef, TestAttempt, VocabularyWord } from '@/types';
+import type {
+    KnowledgeLevel,
+    NamedRef,
+    TestAttempt,
+    VocabularyWord,
+} from '@/types';
 
 const props = defineProps<{
     course: NamedRef;
@@ -217,6 +222,8 @@ function toggleMemo(memo: string): void {
 
 // Stars change on this page without a reload, so they live here, by word id.
 const starred = ref<Record<number, boolean>>({});
+// Levels can be set by hand on this page, so they live here too, by word id.
+const levels = ref<Record<number, KnowledgeLevel>>({});
 const starredOnly = ref(false);
 
 watch(
@@ -224,6 +231,9 @@ watch(
     (words) => {
         starred.value = Object.fromEntries(
             words.map((word) => [word.id, word.starred]),
+        );
+        levels.value = Object.fromEntries(
+            words.map((word) => [word.id, word.level]),
         );
     },
     { immediate: true },
@@ -254,7 +264,8 @@ const filteredWords = computed(() => {
             inUnit &&
             inMemo &&
             (!starredOnly.value || starred.value[word.id]) &&
-            (levelFilter.value === 'all' || word.level === levelFilter.value) &&
+            (levelFilter.value === 'all' ||
+                levels.value[word.id] === levelFilter.value) &&
             (query === '' ||
                 word.term.toLowerCase().includes(query) ||
                 word.definition.toLowerCase().includes(query) ||
@@ -902,7 +913,10 @@ function confirmDelete(): void {
                     >
                         <span class="flex flex-col items-start gap-1">
                             <span class="font-medium">{{ word.term }}</span>
-                            <KnowledgeBadge :level="word.level" />
+                            <KnowledgeBadge
+                                v-model:level="levels[word.id]"
+                                :item="`v${word.id}`"
+                            />
                         </span>
                         <span class="text-muted-foreground">
                             {{ word.definition }}
