@@ -25,6 +25,8 @@ class VocabularyRequest extends FormRequest
             'words' => ['required', 'array', 'min:1', 'max:1000'],
             'words.*.term' => ['required', 'string', 'max:500'],
             'words.*.definition' => ['required', 'string', 'max:2000'],
+            'words.*.memo' => ['nullable', 'string', 'max:2000'],
+            'date' => ['nullable', 'date'],
         ];
     }
 

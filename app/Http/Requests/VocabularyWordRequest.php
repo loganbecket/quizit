@@ -20,6 +20,8 @@ class VocabularyWordRequest extends VocabularyRequest
         return [
             'term' => ['required', 'string', 'max:500'],
             'definition' => ['required', 'string', 'max:2000'],
+            'date' => ['nullable', 'date'],
+            'memo' => ['nullable', 'string', 'max:2000'],
             'unit_id' => ['nullable', 'integer', Rule::exists('units', 'id')->where('course_id', $this->course()->id)],
         ];
     }

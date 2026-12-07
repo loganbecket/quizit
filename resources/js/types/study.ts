@@ -61,6 +61,8 @@ export type VocabularyOption = {
 };
 
 export type VocabularyWord = VocabularyOption & {
+    date: string | null;
+    memo: string | null;
     sets_count: number;
 };
 

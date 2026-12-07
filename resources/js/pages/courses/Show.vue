@@ -286,7 +286,9 @@ function plural(count: number, word: string): string {
                 </div>
             </Link>
 
-            <div class="flex min-w-0 flex-col gap-3 rounded-xl border bg-card p-5">
+            <div
+                class="flex min-w-0 flex-col gap-3 rounded-xl border bg-card p-5"
+            >
                 <div class="flex items-center gap-4">
                     <ClipboardList class="size-8 shrink-0 text-primary" />
                     <p class="flex-1 font-semibold">Tests</p>

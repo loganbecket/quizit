@@ -32,6 +32,8 @@ class VocabularyController extends Controller
                 'id' => $word->id,
                 'term' => $word->term,
                 'definition' => $word->definition,
+                'date' => $word->date?->toDateString(),
+                'memo' => $word->memo,
                 'unit_id' => $word->unit_id,
                 'sets_count' => (int) $word->study_sets_count,
             ]),
@@ -48,11 +50,14 @@ class VocabularyController extends Controller
         Gate::authorize('update', $course);
 
         $unitId = $request->validated('unit_id');
-        /** @var list<array{term: string, definition: string}> $validated */
+        $date = $request->validated('date');
+        /** @var list<array{term: string, definition: string, memo?: string|null}> $validated */
         $validated = $request->validated('words');
         $words = collect($validated)->map(fn (array $word): array => [
             'term' => trim($word['term']),
             'definition' => trim($word['definition']),
+            'memo' => filled($word['memo'] ?? null) ? trim((string) $word['memo']) : null,
+            'date' => $date,
             'unit_id' => $unitId,
         ]);
 

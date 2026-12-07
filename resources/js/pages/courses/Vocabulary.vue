@@ -58,8 +58,10 @@ const textareaClass =
 const mode = ref<'one' | 'import'>('one');
 const addForm = useForm({
     unit_id: null as number | null,
+    date: '',
     term: '',
     definition: '',
+    memo: '',
     text: '',
 });
 
@@ -84,15 +86,25 @@ const firstAddError = computed(() => {
 function addWords(): void {
     const words =
         mode.value === 'one'
-            ? [{ term: addForm.term, definition: addForm.definition }]
+            ? [
+                  {
+                      term: addForm.term,
+                      definition: addForm.definition,
+                      memo: addForm.memo,
+                  },
+              ]
             : imported.value;
 
     addForm
-        .transform((data) => ({ unit_id: data.unit_id, words }))
+        .transform((data) => ({
+            unit_id: data.unit_id,
+            date: data.date || null,
+            words,
+        }))
         .submit(store(props.course.id), {
             preserveScroll: true,
             onSuccess: () => {
-                addForm.reset('term', 'definition', 'text');
+                addForm.reset('term', 'definition', 'memo', 'text');
                 document.getElementById('new-term')?.focus();
             },
         });
@@ -119,7 +131,8 @@ const filteredWords = computed(() => {
             inUnit &&
             (query === '' ||
                 word.term.toLowerCase().includes(query) ||
-                word.definition.toLowerCase().includes(query))
+                word.definition.toLowerCase().includes(query) ||
+                (word.memo ?? '').toLowerCase().includes(query))
         );
     });
 });
@@ -128,13 +141,28 @@ const editingId = ref<number | null>(null);
 const editForm = useForm({
     term: '',
     definition: '',
+    date: '',
+    memo: '',
     unit_id: null as number | null,
 });
+
+const dateFormat = new Intl.DateTimeFormat(undefined, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+});
+
+function formatDate(date: string): string {
+    // The date has no time, so read it as local noon to keep the same day everywhere.
+    return dateFormat.format(new Date(`${date}T12:00:00`));
+}
 
 async function startEdit(word: VocabularyWord): Promise<void> {
     editingId.value = word.id;
     editForm.term = word.term;
     editForm.definition = word.definition;
+    editForm.date = word.date ?? '';
+    editForm.memo = word.memo ?? '';
     editForm.unit_id = word.unit_id;
     editForm.clearErrors();
     await nextTick();
@@ -142,6 +170,7 @@ async function startEdit(word: VocabularyWord): Promise<void> {
 }
 
 function saveEdit(word: VocabularyWord): void {
+    editForm.transform((data) => ({ ...data, date: data.date || null }));
     editForm.submit(update(word.id), {
         preserveScroll: true,
         onSuccess: () => {
@@ -255,23 +284,35 @@ function deleteWord(word: VocabularyWord): void {
                 </div>
             </div>
 
-            <div class="grid gap-2 sm:max-w-xs">
-                <Label for="new-unit">Unit</Label>
-                <select
-                    id="new-unit"
-                    v-model="addForm.unit_id"
-                    :class="selectClass"
-                >
-                    <option :value="null">No unit</option>
-                    <option
-                        v-for="unit in units"
-                        :key="unit.id"
-                        :value="unit.id"
+            <div class="grid gap-3 sm:grid-cols-2">
+                <div class="grid gap-2">
+                    <Label for="new-unit">Unit (optional)</Label>
+                    <select
+                        id="new-unit"
+                        v-model="addForm.unit_id"
+                        :class="selectClass"
                     >
-                        {{ unit.name }}
-                    </option>
-                </select>
+                        <option :value="null">No unit</option>
+                        <option
+                            v-for="unit in units"
+                            :key="unit.id"
+                            :value="unit.id"
+                        >
+                            {{ unit.name }}
+                        </option>
+                    </select>
+                </div>
+                <div class="grid gap-2">
+                    <Label for="new-date">Date (optional)</Label>
+                    <Input id="new-date" v-model="addForm.date" type="date" />
+                </div>
             </div>
+            <p
+                v-if="mode === 'import'"
+                class="-mt-2 text-sm text-muted-foreground"
+            >
+                The unit and date apply to every word in the list.
+            </p>
 
             <div
                 v-if="mode === 'one'"
@@ -293,6 +334,16 @@ function deleteWord(word: VocabularyWord): void {
                         v-model="addForm.definition"
                         required
                         placeholder="For example, friend"
+                    />
+                </div>
+                <div class="grid gap-2 sm:col-span-2">
+                    <Label for="new-memo">Memo (optional)</Label>
+                    <textarea
+                        id="new-memo"
+                        v-model="addForm.memo"
+                        rows="2"
+                        :class="textareaClass"
+                        placeholder="For example, a note from class or an example sentence"
                     />
                 </div>
             </div>
@@ -408,7 +459,20 @@ function deleteWord(word: VocabularyWord): void {
                                 required
                             />
                         </div>
+                        <textarea
+                            v-model="editForm.memo"
+                            rows="2"
+                            :class="textareaClass"
+                            aria-label="Memo"
+                            placeholder="Memo (optional)"
+                        />
                         <div class="flex flex-wrap items-center gap-2">
+                            <Input
+                                v-model="editForm.date"
+                                type="date"
+                                class="w-44"
+                                aria-label="Date"
+                            />
                             <select
                                 v-model="editForm.unit_id"
                                 :class="selectBase"
@@ -446,6 +510,8 @@ function deleteWord(word: VocabularyWord): void {
                             :message="
                                 editForm.errors.term ??
                                 editForm.errors.definition ??
+                                editForm.errors.date ??
+                                editForm.errors.memo ??
                                 editForm.errors.unit_id
                             "
                         />
@@ -458,7 +524,15 @@ function deleteWord(word: VocabularyWord): void {
                         <span class="font-medium">{{ word.term }}</span>
                         <span class="text-muted-foreground">
                             {{ word.definition }}
+                            <span
+                                v-if="word.memo"
+                                class="mt-1 block text-sm whitespace-pre-line text-foreground/80 italic"
+                                >{{ word.memo }}</span
+                            >
                             <span class="mt-1 block text-xs">
+                                <template v-if="word.date"
+                                    >{{ formatDate(word.date) }} ·
+                                </template>
                                 {{ unitName(word.unit_id) }}
                                 <template v-if="word.sets_count">
                                     · in {{ word.sets_count }}

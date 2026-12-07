@@ -11,22 +11,37 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Carbon;
 
 /**
- * A word in a course's vocabulary list. It can belong to one of the course's units,
- * and sets in the course can include it.
+ * A word in a course's vocabulary list, with an optional date and memo. It can belong to
+ * one of the course's units, and it stays in the course if that unit is deleted. Sets in
+ * the course can include it.
  *
  * @property int $id
  * @property int $course_id
  * @property int|null $unit_id
  * @property string $term
  * @property string $definition
+ * @property Carbon|null $date
+ * @property string|null $memo
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['term', 'definition', 'unit_id'])]
+#[Fillable(['term', 'definition', 'date', 'memo', 'unit_id'])]
 class VocabularyWord extends Model
 {
     /** @use HasFactory<VocabularyWordFactory> */
     use HasFactory;
+
+    /**
+     * Get the attributes that should be cast.
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'date' => 'date',
+        ];
+    }
 
     /**
      * Get the course that the word belongs to.

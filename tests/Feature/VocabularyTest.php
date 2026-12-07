@@ -189,3 +189,43 @@ test('deleting a set keeps the words but removes its test history', function () 
     expect($word->fresh())->not->toBeNull()
         ->and(TestAttempt::count())->toBe(0);
 });
+
+test('words can have an optional date and memo', function () {
+    $course = vocabCourse();
+    $this->actingAs($course->user);
+
+    $this->post(route('vocabulary.store', $course), [
+        'date' => '2026-12-01',
+        'words' => [
+            ['term' => 'amicus', 'definition' => 'friend', 'memo' => 'Think "amicable."'],
+            ['term' => 'aqua', 'definition' => 'water'],
+        ],
+    ])->assertSessionHasNoErrors();
+
+    $amicus = VocabularyWord::firstWhere('term', 'amicus');
+    expect($amicus->date->toDateString())->toBe('2026-12-01')
+        ->and($amicus->memo)->toBe('Think "amicable."')
+        ->and(VocabularyWord::firstWhere('term', 'aqua')->memo)->toBeNull();
+
+    $this->patch(route('vocabulary.update', $amicus), ['term' => 'amicus', 'definition' => 'friend', 'date' => null, 'memo' => ''])
+        ->assertSessionHasNoErrors();
+    expect($amicus->fresh()->date)->toBeNull()->and($amicus->fresh()->memo)->toBeNull();
+
+    $this->patch(route('vocabulary.update', $amicus), ['term' => 'amicus', 'definition' => 'friend', 'date' => 'not a date'])
+        ->assertSessionHasErrors('date');
+
+    $this->get(route('vocabulary.index', $course))
+        ->assertInertia(fn (Assert $page) => $page->where('words.1.date', '2026-12-01')->where('words.0.memo', null));
+});
+
+test('deleting a unit keeps its vocabulary words in the course', function () {
+    $course = vocabCourse();
+    $unit = Unit::factory()->for($course)->create();
+    $word = VocabularyWord::factory()->for($course)->create(['unit_id' => $unit->id]);
+
+    $this->actingAs($course->user)->delete(route('units.destroy', $unit))->assertRedirect();
+
+    expect($word->fresh())->not->toBeNull()
+        ->and($word->fresh()->unit_id)->toBeNull()
+        ->and($word->fresh()->course_id)->toBe($course->id);
+});
