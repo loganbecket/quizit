@@ -19,6 +19,7 @@ export type StudyCard = {
     term: string;
     definition: string;
     level?: KnowledgeLevel;
+    starred?: boolean;
 };
 
 export type TestAttempt = {
@@ -69,6 +70,7 @@ export type VocabularyWord = VocabularyOption & {
     memo: string | null;
     sets_count: number;
     level: KnowledgeLevel;
+    starred: boolean;
 };
 
 /** A term in a deck: a card from a set ("c12") or a vocabulary word ("v5"). */
@@ -77,6 +79,7 @@ export type DeckCard = {
     term: string;
     definition: string;
     knowledge: { score: number; level: KnowledgeLevel };
+    starred: boolean;
 };
 
 /** Something to study: a set, a course's vocabulary, or a saved course test. */

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StudySetRequest;
 use App\Models\Card;
 use App\Models\Course;
+use App\Models\StarredTerm;
 use App\Models\StudySet;
 use App\Models\Unit;
 use App\Models\VocabularyWord;
@@ -97,22 +98,26 @@ class StudySetController extends Controller
     {
         Gate::authorize('view', $studySet);
 
-        $knowledge = TermKnowledge::forItems($request->user(), [
+        $items = [
             ...$studySet->cards->map(DeckItem::fromCard(...)),
             ...$studySet->vocabularyWords->map(DeckItem::fromWord(...)),
-        ]);
+        ];
+        $knowledge = TermKnowledge::forItems($request->user(), $items);
+        $stars = StarredTerm::keysFor($request->user(), $items);
 
         return Inertia::render('sets/Show', [
             'studySet' => $this->formatStudySet($studySet),
             'cards' => collect($this->formatCards($studySet))->map(fn (array $card): array => [
                 ...$card,
                 'level' => $knowledge['c'.$card['id']]['level'],
+                'starred' => isset($stars['c'.$card['id']]),
             ]),
             'vocabulary' => $studySet->vocabularyWords->map(fn (VocabularyWord $word): array => [
                 'id' => $word->id,
                 'term' => $word->term,
                 'definition' => $word->definition,
                 'level' => $knowledge['v'.$word->id]['level'],
+                'starred' => isset($stars['v'.$word->id]),
             ]),
             'testCount' => $studySet->testAttempts()->count(),
             'lastScore' => StudyPages::formatAttempt($studySet->testAttempts()->first()),

@@ -10,13 +10,15 @@ import {
     Pencil,
     Plus,
     Search,
+    Star,
     Trash2,
     X,
 } from '@lucide/vue';
-import { computed, nextTick, ref } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import KnowledgeBadge from '@/components/KnowledgeBadge.vue';
+import StarButton from '@/components/StarButton.vue';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -173,6 +175,24 @@ function toggleMemo(memo: string): void {
         : [...memoFilter.value, memo];
 }
 
+// Stars change on this page without a reload, so they live here, by word id.
+const starred = ref<Record<number, boolean>>({});
+const starredOnly = ref(false);
+
+watch(
+    () => props.words,
+    (words) => {
+        starred.value = Object.fromEntries(
+            words.map((word) => [word.id, word.starred]),
+        );
+    },
+    { immediate: true },
+);
+
+const starredCount = computed(
+    () => Object.values(starred.value).filter(Boolean).length,
+);
+
 const unitName = (id: number | null) =>
     props.units.find((unit) => unit.id === id)?.name ?? 'No unit';
 
@@ -193,6 +213,7 @@ const filteredWords = computed(() => {
         return (
             inUnit &&
             inMemo &&
+            (!starredOnly.value || starred.value[word.id]) &&
             (levelFilter.value === 'all' || word.level === levelFilter.value) &&
             (query === '' ||
                 word.term.toLowerCase().includes(query) ||
@@ -609,6 +630,15 @@ function deleteWord(word: VocabularyWord): void {
                             </template>
                         </DropdownMenuContent>
                     </DropdownMenu>
+                    <Button
+                        :variant="starredOnly ? 'default' : 'outline'"
+                        :disabled="!starredCount && !starredOnly"
+                        :aria-pressed="starredOnly"
+                        @click="starredOnly = !starredOnly"
+                    >
+                        <Star />
+                        Starred ({{ starredCount }})
+                    </Button>
                 </div>
             </div>
 
@@ -752,6 +782,10 @@ function deleteWord(word: VocabularyWord): void {
                             </span>
                         </span>
                         <div class="flex items-center gap-1">
+                            <StarButton
+                                v-model="starred[word.id]"
+                                :item="`v${word.id}`"
+                            />
                             <Button
                                 variant="ghost"
                                 size="icon"

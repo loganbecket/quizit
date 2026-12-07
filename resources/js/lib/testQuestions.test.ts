@@ -24,6 +24,7 @@ const cards: DeckCard[] = Array.from({ length: 12 }, (_, index) => ({
     term: `term ${index + 1}`,
     definition: `definition ${index + 1}`,
     knowledge: { score: 0.5, level: 'new' as const },
+    starred: false,
 }));
 
 describe('assignKinds', () => {

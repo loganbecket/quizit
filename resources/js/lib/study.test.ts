@@ -83,7 +83,13 @@ describe('detectSeparators', () => {
 });
 
 function card(id: string, score: number, level: KnowledgeLevel): DeckCard {
-    return { id, term: id, definition: id, knowledge: { score, level } };
+    return {
+        id,
+        term: id,
+        definition: id,
+        knowledge: { score, level },
+        starred: false,
+    };
 }
 
 describe('pickFocused', () => {

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\VocabularyRequest;
 use App\Http\Requests\VocabularyWordRequest;
 use App\Models\Course;
+use App\Models\StarredTerm;
 use App\Models\Unit;
 use App\Models\VocabularyWord;
 use App\Support\DeckItem;
@@ -29,7 +30,9 @@ class VocabularyController extends Controller
         Gate::authorize('view', $course);
 
         $words = $course->vocabularyWords()->withCount('studySets')->get();
-        $knowledge = TermKnowledge::forItems($request->user(), $words->map(DeckItem::fromWord(...)));
+        $items = $words->map(DeckItem::fromWord(...));
+        $knowledge = TermKnowledge::forItems($request->user(), $items);
+        $stars = StarredTerm::keysFor($request->user(), $items);
 
         return Inertia::render('courses/Vocabulary', [
             'course' => ['id' => $course->id, 'name' => $course->name],
@@ -43,6 +46,7 @@ class VocabularyController extends Controller
                 'unit_id' => $word->unit_id,
                 'sets_count' => (int) $word->study_sets_count,
                 'level' => $knowledge['v'.$word->id]['level'],
+                'starred' => isset($stars['v'.$word->id]),
             ]),
             'testCount' => $course->testAttempts()->count(),
             'lastScore' => StudyPages::formatAttempt($course->testAttempts()->first()),

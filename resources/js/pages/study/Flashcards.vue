@@ -7,10 +7,12 @@ import {
     Repeat,
     RotateCcw,
     Shuffle,
+    Star,
     X,
 } from '@lucide/vue';
 import { useEventListener } from '@vueuse/core';
 import { computed, ref } from 'vue';
+import StarButton from '@/components/StarButton.vue';
 import { Button } from '@/components/ui/button';
 import { shuffle } from '@/lib/study';
 import { deckCrumbs } from '@/lib/breadcrumbs';
@@ -31,7 +33,20 @@ setLayoutProps({
 
 type Pile = 'known' | 'learning';
 
-const deck = ref<DeckCard[]>([...props.cards]);
+// Stars change during study, so they live here, by card id.
+const starred = ref<Record<string, boolean>>(
+    Object.fromEntries(props.cards.map((card) => [card.id, card.starred])),
+);
+// "?starred=1" opens the flashcards on the starred terms only.
+const starredOnly = ref(
+    new URLSearchParams(window.location.search).get('starred') === '1' &&
+        props.cards.some((card) => card.starred),
+);
+const starredCount = computed(
+    () => Object.values(starred.value).filter(Boolean).length,
+);
+
+const deck = ref<DeckCard[]>(roundCards());
 // Where the student sorted each card in this round, by card id.
 const piles = ref<Record<string, Pile>>({});
 const position = ref(0);
@@ -94,6 +109,24 @@ function sort(pile: Pile): void {
     goTo(position.value + 1);
 }
 
+/**
+ * The cards for a full round: every card, or only the starred ones.
+ */
+function roundCards(): DeckCard[] {
+    const starredCards = props.cards.filter((card) => starred.value[card.id]);
+
+    if (starredOnly.value && starredCards.length === 0) {
+        starredOnly.value = false;
+    }
+
+    return starredOnly.value ? starredCards : [...props.cards];
+}
+
+function toggleStarredOnly(): void {
+    starredOnly.value = !starredOnly.value;
+    restart();
+}
+
 function startRound(cards: readonly DeckCard[]): void {
     deck.value = isShuffled.value ? shuffle(cards) : [...cards];
     piles.value = {};
@@ -101,7 +134,7 @@ function startRound(cards: readonly DeckCard[]): void {
 }
 
 function restart(): void {
-    startRound(props.cards);
+    startRound(roundCards());
 }
 
 function studyLearning(): void {
@@ -153,6 +186,16 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
                 {{ props.deck.title }}
             </h1>
             <div class="flex items-center gap-2">
+                <Button
+                    v-if="starredCount || starredOnly"
+                    :variant="starredOnly ? 'default' : 'outline'"
+                    size="sm"
+                    :aria-pressed="starredOnly"
+                    @click="toggleStarredOnly"
+                >
+                    <Star />
+                    Starred only ({{ starredCount }})
+                </Button>
                 <Button
                     :variant="isShuffled ? 'default' : 'outline'"
                     size="sm"
@@ -218,43 +261,51 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
             </div>
         </div>
 
-        <button
-            v-else
-            type="button"
-            class="group min-h-80 w-full perspective-[1600px]"
-            :aria-label="isFlipped ? 'Show front of card' : 'Show back of card'"
-            @click="flip"
-        >
-            <div
-                class="relative grid min-h-80 w-full transition-transform duration-500 transform-3d"
-                :class="{ 'rotate-y-180': isFlipped }"
+        <div v-else class="relative">
+            <StarButton
+                v-model="starred[currentCard!.id]"
+                :item="currentCard!.id"
+                class="absolute top-3 right-3 z-10"
+            />
+            <button
+                type="button"
+                class="group min-h-80 w-full perspective-[1600px]"
+                :aria-label="
+                    isFlipped ? 'Show front of card' : 'Show back of card'
+                "
+                @click="flip"
             >
                 <div
-                    class="col-start-1 row-start-1 flex flex-col items-center justify-center gap-4 rounded-2xl border bg-card p-8 shadow-sm backface-hidden"
+                    class="relative grid min-h-80 w-full transition-transform duration-500 transform-3d"
+                    :class="{ 'rotate-y-180': isFlipped }"
                 >
-                    <span
-                        class="text-xs tracking-wide text-muted-foreground uppercase"
+                    <div
+                        class="col-start-1 row-start-1 flex flex-col items-center justify-center gap-4 rounded-2xl border bg-card p-8 shadow-sm backface-hidden"
                     >
-                        {{ showDefinitionFirst ? 'Definition' : 'Term' }}
-                    </span>
-                    <p class="text-center text-2xl font-medium md:text-3xl">
-                        {{ frontText }}
-                    </p>
-                </div>
-                <div
-                    class="col-start-1 row-start-1 flex rotate-y-180 flex-col items-center justify-center gap-4 rounded-2xl border bg-card p-8 shadow-sm backface-hidden"
-                >
-                    <span
-                        class="text-xs tracking-wide text-muted-foreground uppercase"
+                        <span
+                            class="text-xs tracking-wide text-muted-foreground uppercase"
+                        >
+                            {{ showDefinitionFirst ? 'Definition' : 'Term' }}
+                        </span>
+                        <p class="text-center text-2xl font-medium md:text-3xl">
+                            {{ frontText }}
+                        </p>
+                    </div>
+                    <div
+                        class="col-start-1 row-start-1 flex rotate-y-180 flex-col items-center justify-center gap-4 rounded-2xl border bg-card p-8 shadow-sm backface-hidden"
                     >
-                        {{ showDefinitionFirst ? 'Term' : 'Definition' }}
-                    </span>
-                    <p class="text-center text-xl md:text-2xl">
-                        {{ backText }}
-                    </p>
+                        <span
+                            class="text-xs tracking-wide text-muted-foreground uppercase"
+                        >
+                            {{ showDefinitionFirst ? 'Term' : 'Definition' }}
+                        </span>
+                        <p class="text-center text-xl md:text-2xl">
+                            {{ backText }}
+                        </p>
+                    </div>
                 </div>
-            </div>
-        </button>
+            </button>
+        </div>
 
         <div class="flex items-center justify-center gap-6">
             <Button
