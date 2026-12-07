@@ -22,7 +22,7 @@ final class StudyDeck
     /**
      * @param  Collection<string, DeckItem>  $items
      * @param  list<array{title: string, href: string}>  $breadcrumbs
-     * @param  array{home: string, flashcards: string, learn: string, match: string, matchGames: string, test: string, results: string, attempts: string, grade: string}  $urls
+     * @param  array{home: string, flashcards: string, learn: string, match: string, matchGames: string, games: string, test: string, results: string, attempts: string, grade: string}  $urls
      */
     private function __construct(
         public readonly StudySet|Course|CourseTest $testable,
@@ -69,6 +69,7 @@ final class StudyDeck
                 'learn' => route('sets.learn', $studySet, false),
                 'match' => route('sets.match', $studySet, false),
                 'matchGames' => route('sets.match-games.store', $studySet, false),
+                'games' => route('sets.games', $studySet, false),
                 'test' => route('sets.test', $studySet, false),
                 'results' => route('sets.results', $studySet, false),
                 'attempts' => route('sets.test-attempts.store', $studySet, false),
@@ -95,6 +96,7 @@ final class StudyDeck
                 'learn' => route('vocabulary.learn', $course, false),
                 'match' => route('vocabulary.match', $course, false),
                 'matchGames' => route('vocabulary.match-games.store', $course, false),
+                'games' => route('vocabulary.games', $course, false),
                 'test' => route('vocabulary.test', $course, false),
                 'results' => route('vocabulary.results', $course, false),
                 'attempts' => route('vocabulary.test-attempts.store', $course, false),
@@ -123,6 +125,7 @@ final class StudyDeck
                 'learn' => route('course-tests.learn', $courseTest, false),
                 'match' => route('course-tests.match', $courseTest, false),
                 'matchGames' => route('course-tests.match-games.store', $courseTest, false),
+                'games' => route('course-tests.games', $courseTest, false),
                 'test' => route('course-tests.test', $courseTest, false),
                 'results' => route('course-tests.show', $courseTest, false),
                 'attempts' => route('course-tests.test-attempts.store', $courseTest, false),
@@ -174,6 +177,25 @@ final class StudyDeck
     public function testAttempts(): MorphMany
     {
         return $this->testable->testAttempts();
+    }
+
+    /**
+     * Get the address of an arcade game on this deck, and where its scores go.
+     *
+     * @return array{play: string, scores: string}
+     */
+    public function gameUrls(ArcadeGame $game): array
+    {
+        $prefix = match (true) {
+            $this->testable instanceof StudySet => 'sets',
+            $this->testable instanceof Course => 'vocabulary',
+            $this->testable instanceof CourseTest => 'course-tests',
+        };
+
+        return [
+            'play' => route($prefix.'.games.show', [$this->testable, $game->value], false),
+            'scores' => route($prefix.'.game-scores.store', [$this->testable, $game->value], false),
+        ];
     }
 
     public function find(string $key): ?DeckItem

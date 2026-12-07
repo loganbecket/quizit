@@ -3,8 +3,8 @@ import { Head, Link, setLayoutProps, useForm } from '@inertiajs/vue3';
 import {
     ClipboardCheck,
     GalleryHorizontal,
+    Gamepad2,
     GraduationCap,
-    Puzzle,
     Save,
 } from '@lucide/vue';
 import { computed, ref } from 'vue';
@@ -29,9 +29,9 @@ import { store as storeTest } from '@/routes/course-tests';
 import { show as showCourse } from '@/routes/courses';
 import {
     flashcards,
+    games,
     index,
     learn,
-    match,
     recent,
     test,
 } from '@/routes/vocabulary';
@@ -99,10 +99,10 @@ const tiles = computed(() => [
         enabled: canQuiz.value,
     },
     {
-        title: 'Match',
-        description: 'Pair words with meanings against the clock.',
-        icon: Puzzle,
-        href: match.url(props.course.id, itemsQuery.value),
+        title: 'Games',
+        description: 'Match, falling words, asteroids, and a blitz.',
+        icon: Gamepad2,
+        href: games.url(props.course.id, itemsQuery.value),
         enabled: canQuiz.value,
     },
 ]);

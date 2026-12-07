@@ -98,6 +98,7 @@ export type DeckInfo = {
         learn: string;
         match: string;
         matchGames: string;
+        games: string;
         test: string;
         results: string;
         attempts: string;

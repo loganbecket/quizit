@@ -3,9 +3,11 @@
 namespace App\Support;
 
 use App\Ai\Agents\WrittenAnswerGrader;
+use App\Http\Requests\ArcadeScoreRequest;
 use App\Http\Requests\GradeWrittenAnswersRequest;
 use App\Http\Requests\MatchGameRequest;
 use App\Http\Requests\TestAttemptRequest;
+use App\Models\ArcadeScore;
 use App\Models\MatchGame;
 use App\Models\StudyEvent;
 use App\Models\TestAttempt;
@@ -22,7 +24,7 @@ use UnexpectedValueException;
 
 /**
  * The study pages and actions that every deck shares: flashcards, the practice test,
- * grading typed answers, recording a finished test, and the results dashboard.
+ * grading typed answers, recording a finished test, the games, and the results dashboard.
  */
 class StudyPages
 {
@@ -110,6 +112,105 @@ class StudyPages
             'best_milliseconds' => min($milliseconds, $previousBest ?? $milliseconds),
             'is_new_best' => $previousBest === null || $milliseconds < $previousBest,
             'previous_best_milliseconds' => $previousBest,
+        ]);
+    }
+
+    /**
+     * Show the games page: match and the arcade games, each with the student's best on
+     * this deck. `?items=c1,v2` carries on into each game, and such games keep no best.
+     */
+    public function games(StudyDeck $deck): Response|RedirectResponse
+    {
+        if ($deck->items->count() < 2) {
+            Inertia::flash('toast', ['type' => 'error', 'message' => __('Add at least two terms before playing games.')]);
+
+            return redirect($deck->urls['home']);
+        }
+
+        $user = request()->user();
+        $focus = $this->focus($deck);
+        $focused = $focus->count() >= 2;
+        $query = $focused ? '?items='.$focus->implode(',') : '';
+
+        $games = [[
+            'key' => 'match',
+            'title' => __('Match'),
+            'description' => __('Pair terms with definitions against the clock.'),
+            'href' => $deck->urls['match'].$query,
+            'best' => $focused ? null : MatchGame::bestFor($user, $deck),
+            'bestKind' => 'time',
+        ]];
+
+        foreach (ArcadeGame::cases() as $game) {
+            $games[] = [
+                'key' => $game->value,
+                'title' => $game->title(),
+                'description' => $game->description(),
+                'href' => $deck->gameUrls($game)['play'].$query,
+                'best' => $focused ? null : ArcadeScore::bestFor($user, $deck, $game),
+                'bestKind' => 'points',
+            ];
+        }
+
+        return Inertia::render('study/Games', [
+            'deck' => $deck->info(),
+            'games' => $games,
+            'focusCount' => $focused ? $focus->count() : null,
+        ]);
+    }
+
+    /**
+     * Show an arcade game, with the student's high score on this deck. A game on some of
+     * the deck's terms keeps no high score, the same as match.
+     */
+    public function game(StudyDeck $deck, ArcadeGame $game): Response|RedirectResponse
+    {
+        if ($deck->items->count() < 2) {
+            Inertia::flash('toast', ['type' => 'error', 'message' => __('Add at least two terms before playing games.')]);
+
+            return redirect($deck->urls['home']);
+        }
+
+        $focus = $this->focus($deck);
+        $focused = $focus->count() >= 2;
+        $urls = $deck->gameUrls($game);
+
+        return Inertia::render($game->page(), [
+            'deck' => $deck->info(),
+            'cards' => $deck->cards(request()->user()),
+            'focus' => $focused ? $focus : [],
+            'game' => [
+                'key' => $game->value,
+                'title' => $game->title(),
+                'href' => $urls['play'],
+                'scoresUrl' => $urls['scores'],
+            ],
+            'best' => $focused ? null : ArcadeScore::bestFor(request()->user(), $deck, $game),
+        ]);
+    }
+
+    /**
+     * Save a finished arcade game and say whether it beat the student's high score.
+     */
+    public function storeGameScore(ArcadeScoreRequest $request, StudyDeck $deck, ArcadeGame $game): JsonResponse
+    {
+        $previousBest = ArcadeScore::bestFor($request->user(), $deck, $game);
+        $score = $request->integer('score');
+
+        ArcadeScore::create([
+            'user_id' => $request->user()->id,
+            'scorable_type' => $deck->testable->getMorphClass(),
+            'scorable_id' => $deck->testable->getKey(),
+            'game' => $game,
+            'score' => $score,
+            'correct' => $request->integer('correct'),
+            'missed' => $request->integer('missed'),
+        ]);
+
+        return response()->json([
+            'best' => max($score, $previousBest ?? $score),
+            'is_new_best' => $previousBest === null || $score > $previousBest,
+            'previous_best' => $previousBest,
         ]);
     }
 

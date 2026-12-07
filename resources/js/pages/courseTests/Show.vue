@@ -3,9 +3,9 @@ import { Form, Head, Link, setLayoutProps } from '@inertiajs/vue3';
 import {
     ClipboardCheck,
     GalleryHorizontal,
+    Gamepad2,
     GraduationCap,
     Pencil,
-    Puzzle,
     Trash2,
 } from '@lucide/vue';
 import Heading from '@/components/Heading.vue';
@@ -99,9 +99,9 @@ setLayoutProps({
                     variant="outline"
                     as-child
                 >
-                    <Link :href="deck.urls.match">
-                        <Puzzle />
-                        Match
+                    <Link :href="deck.urls.games">
+                        <Gamepad2 />
+                        Games
                     </Link>
                 </Button>
                 <Button v-if="courseTest.term_count" variant="outline" as-child>

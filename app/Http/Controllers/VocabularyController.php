@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\ArcadeScoreRequest;
 use App\Http\Requests\MatchGameRequest;
 use App\Http\Requests\VocabularyRequest;
 use App\Http\Requests\VocabularyWordRequest;
@@ -9,6 +10,7 @@ use App\Models\Course;
 use App\Models\StarredTerm;
 use App\Models\Unit;
 use App\Models\VocabularyWord;
+use App\Support\ArcadeGame;
 use App\Support\DeckItem;
 use App\Support\StudyDeck;
 use App\Support\StudyPages;
@@ -173,6 +175,36 @@ class VocabularyController extends Controller
         Gate::authorize('view', $course);
 
         return $this->pages->storeMatch($request, StudyDeck::forVocabulary($course));
+    }
+
+    /**
+     * Show the games page: match and the arcade games.
+     */
+    public function games(Course $course): Response|RedirectResponse
+    {
+        Gate::authorize('view', $course);
+
+        return $this->pages->games(StudyDeck::forVocabulary($course));
+    }
+
+    /**
+     * Show an arcade game.
+     */
+    public function game(Course $course, ArcadeGame $game): Response|RedirectResponse
+    {
+        Gate::authorize('view', $course);
+
+        return $this->pages->game(StudyDeck::forVocabulary($course), $game);
+    }
+
+    /**
+     * Save a finished arcade game.
+     */
+    public function storeGameScore(ArcadeScoreRequest $request, Course $course, ArcadeGame $game): JsonResponse
+    {
+        Gate::authorize('view', $course);
+
+        return $this->pages->storeGameScore($request, StudyDeck::forVocabulary($course), $game);
     }
 
     /**
