@@ -10,9 +10,11 @@ use App\Models\StarredTerm;
 use App\Models\StudySet;
 use App\Models\Unit;
 use App\Models\VocabularyWord;
+use App\Support\CourseProgress;
 use App\Support\DeckItem;
 use App\Support\StudyDeck;
 use App\Support\StudyPages;
+use App\Support\StudyProgress;
 use App\Support\StudySetSummary;
 use App\Support\TermKnowledge;
 use Illuminate\Http\JsonResponse;
@@ -33,12 +35,17 @@ class StudySetController extends Controller
      */
     public function index(Request $request): Response
     {
-        $courses = $request->user()
+        $user = $request->user();
+        $courses = $user
             ->courses()
-            ->with('units')
+            ->with(['units', 'vocabularyWords', 'studySets.cards'])
             ->withCount(['units', 'studySets'])
             ->orderBy('name')
-            ->get()
+            ->get();
+        $courseItems = $courses->mapWithKeys(fn (Course $course): array => [$course->id => CourseProgress::items($course)]);
+        $knowledge = TermKnowledge::forItems($user, $courseItems->flatten(1));
+
+        $courses = $courses
             ->map(fn (Course $course): array => [
                 'id' => $course->id,
                 'name' => $course->name,
@@ -46,15 +53,15 @@ class StudySetController extends Controller
                 'units_count' => $course->units_count,
                 'sets_count' => $course->study_sets_count,
                 'units' => $course->units->map(fn (Unit $unit): array => ['id' => $unit->id, 'name' => $unit->name])->values()->all(),
+                'progress' => StudyProgress::counts($knowledge, array_keys($courseItems[$course->id])),
             ]);
 
-        $studySets = StudySetSummary::query($request->user()->studySets()->whereNull('course_id'))
-            ->get()
-            ->map(StudySetSummary::from(...));
+        $studySets = StudySetSummary::many(StudySetSummary::query($user->studySets()->whereNull('course_id'))->get(), $user);
 
         return Inertia::render('sets/Index', [
             'courses' => $courses,
             'studySets' => $studySets,
+            'studyHours' => StudyProgress::studyHours($user),
         ]);
     }
 

@@ -3,8 +3,10 @@ import { Head, Link } from '@inertiajs/vue3';
 import { BookOpen, FolderPlus, Layers, Plus } from '@lucide/vue';
 import CourseDialog from '@/components/CourseDialog.vue';
 import Heading from '@/components/Heading.vue';
+import KnowledgeBar from '@/components/KnowledgeBar.vue';
 import MoveSetDialog from '@/components/MoveSetDialog.vue';
 import SetCard from '@/components/SetCard.vue';
+import StreakCard from '@/components/StreakCard.vue';
 import { Button } from '@/components/ui/button';
 import { libraryCrumb } from '@/lib/breadcrumbs';
 import { show as showCourse } from '@/routes/courses';
@@ -20,6 +22,8 @@ defineOptions({
 defineProps<{
     courses: CourseSummary[];
     studySets: StudySetSummary[];
+    // The hours in which the student studied, for the streak.
+    studyHours: string[];
 }>();
 
 function plural(count: number, word: string): string {
@@ -51,6 +55,11 @@ function plural(count: number, word: string): string {
                 </Button>
             </div>
         </div>
+
+        <StreakCard
+            v-if="courses.length || studySets.length"
+            :study-hours="studyHours"
+        />
 
         <div
             v-if="courses.length === 0 && studySets.length === 0"
@@ -90,7 +99,15 @@ function plural(count: number, word: string): string {
                     >
                         {{ course.description }}
                     </p>
-                    <p class="mt-auto text-sm text-muted-foreground">
+                    <KnowledgeBar
+                        v-if="course.progress"
+                        class="mt-auto"
+                        :counts="course.progress"
+                    />
+                    <p
+                        class="text-sm text-muted-foreground"
+                        :class="course.progress ? '' : 'mt-auto'"
+                    >
                         {{ plural(course.units_count, 'unit') }} ·
                         {{ plural(course.sets_count, 'set') }}
                     </p>
