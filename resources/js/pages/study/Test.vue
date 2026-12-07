@@ -6,7 +6,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
-import { shuffle } from '@/lib/study';
+import { knowledgeLevels } from '@/lib/knowledge';
+import { pickFocused } from '@/lib/study';
 import {
     buildQuestions,
     evenMix,
@@ -152,6 +153,30 @@ const questionLimitOptions = computed(() => {
     return [...options, testCards.value.length];
 });
 
+// For example, "So far: 12 learning, 4 familiar, 2 known, and 82 new."
+const levelSummary = computed(() => {
+    const parts = knowledgeLevels
+        .map(({ level, label }) => ({
+            count: testCards.value.filter(
+                (card) => card.knowledge.level === level,
+            ).length,
+            label: label.toLowerCase(),
+        }))
+        .filter(({ count }) => count > 0)
+        .map(({ count, label }) => `${count} ${label}`);
+
+    if (parts.length === 0) {
+        return '';
+    }
+
+    const list =
+        parts.length === 1
+            ? parts[0]
+            : `${parts.slice(0, -1).join(', ')}${parts.length > 2 ? ',' : ''} and ${parts.at(-1)}`;
+
+    return `So far: ${list}.`;
+});
+
 const blocks = computed(() => groupQuestions(questions.value));
 
 const questionNumbers = computed(() => {
@@ -219,7 +244,8 @@ function countLabel(count: number): string {
 
 function startTest(cards: DeckCard[], limit: number): void {
     questions.value = buildQuestions(
-        shuffle(cards).slice(0, limit),
+        // A shorter test favors the terms that the student knows least.
+        pickFocused(cards, limit),
         props.cards,
         {
             answerMode: answerSide.value,
@@ -495,6 +521,14 @@ function isSkipped(question: Question): boolean {
                         }}
                     </Button>
                 </div>
+                <p class="text-sm text-muted-foreground">
+                    <template v-if="questionLimit < testCards.length">
+                        A shorter test picks more of the terms that you know
+                        least, though any term can come up.
+                    </template>
+                    <template v-else>Every term gets one question.</template>
+                    {{ levelSummary }}
+                </p>
             </fieldset>
 
             <div>
