@@ -237,7 +237,7 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
 
         <div
             v-if="isFinished"
-            class="flex min-h-80 flex-col items-center justify-center gap-4 rounded-2xl border bg-card p-8 text-center shadow-sm"
+            class="flex min-h-80 flex-col items-center justify-center gap-4 rounded-2xl bg-card p-8 text-center shadow-md"
         >
             <p class="text-2xl font-semibold">
                 You went through all {{ deck.length }} cards.
@@ -291,7 +291,7 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
                     :class="{ 'rotate-y-180': isFlipped }"
                 >
                     <div
-                        class="col-start-1 row-start-1 flex flex-col items-center justify-center gap-4 rounded-2xl border bg-card p-8 shadow-sm backface-hidden"
+                        class="col-start-1 row-start-1 flex flex-col items-center justify-center gap-4 rounded-2xl bg-card p-8 shadow-md backface-hidden"
                     >
                         <span
                             class="text-xs tracking-wide text-muted-foreground uppercase"
@@ -303,7 +303,7 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
                         </p>
                     </div>
                     <div
-                        class="col-start-1 row-start-1 flex rotate-y-180 flex-col items-center justify-center gap-4 rounded-2xl border bg-card p-8 shadow-sm backface-hidden"
+                        class="col-start-1 row-start-1 flex rotate-y-180 flex-col items-center justify-center gap-4 rounded-2xl bg-card p-8 shadow-md backface-hidden"
                     >
                         <span
                             class="text-xs tracking-wide text-muted-foreground uppercase"
