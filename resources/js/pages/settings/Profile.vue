@@ -51,7 +51,6 @@ const user = computed(() => page.props.auth.user);
                     :default-value="user.name"
                     required
                     autocomplete="name"
-                    placeholder="Full name"
                 />
                 <InputError class="mt-2" :message="errors.name" />
             </div>
@@ -66,7 +65,6 @@ const user = computed(() => page.props.auth.user);
                     :default-value="user.email"
                     required
                     autocomplete="username"
-                    placeholder="Email address"
                 />
                 <InputError class="mt-2" :message="errors.email" />
             </div>

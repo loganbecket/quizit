@@ -670,7 +670,6 @@ watch(
                     v-model="addForm.memo"
                     rows="2"
                     :class="textareaClass"
-                    placeholder="Memo"
                 />
             </div>
             <p class="-mt-2 text-sm text-muted-foreground">
@@ -1101,7 +1100,6 @@ watch(
                             id="custom-test-name"
                             v-model="testForm.name"
                             required
-                            placeholder="For example, Vocab sheets 3 and 4"
                         />
                         <InputError
                             :message="

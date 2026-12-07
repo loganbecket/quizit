@@ -227,12 +227,7 @@ function submit(): void {
         <div class="grid gap-4">
             <div class="grid gap-2">
                 <Label for="title">Title</Label>
-                <Input
-                    id="title"
-                    v-model="form.title"
-                    placeholder="For example, Latin unit 3 vocabulary"
-                    required
-                />
+                <Input id="title" v-model="form.title" required />
                 <InputError :message="form.errors.title" />
             </div>
 
@@ -243,7 +238,6 @@ function submit(): void {
                     v-model="form.description"
                     rows="2"
                     :class="textareaClass"
-                    placeholder="What is this set for?"
                 />
                 <InputError :message="form.errors.description" />
             </div>
@@ -487,7 +481,6 @@ function submit(): void {
                                 textareaClass,
                                 'field-sizing-content resize-none',
                             ]"
-                            placeholder="Term"
                             :aria-invalid="!!errors[`cards.${index}.term`]"
                         />
                         <span
@@ -503,7 +496,6 @@ function submit(): void {
                                 textareaClass,
                                 'field-sizing-content resize-none',
                             ]"
-                            placeholder="Definition"
                             :aria-invalid="
                                 !!errors[`cards.${index}.definition`]
                             "
