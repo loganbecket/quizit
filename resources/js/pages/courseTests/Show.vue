@@ -1,6 +1,12 @@
 <script setup lang="ts">
 import { Form, Head, Link, setLayoutProps } from '@inertiajs/vue3';
-import { ClipboardCheck, GalleryHorizontal, Pencil, Trash2 } from '@lucide/vue';
+import {
+    ClipboardCheck,
+    GalleryHorizontal,
+    GraduationCap,
+    Pencil,
+    Trash2,
+} from '@lucide/vue';
 import Heading from '@/components/Heading.vue';
 import ResultsDashboard from '@/components/ResultsDashboard.vue';
 import { Button } from '@/components/ui/button';
@@ -75,6 +81,16 @@ setLayoutProps({
                     <Link :href="deck.urls.test">
                         <ClipboardCheck />
                         Take test
+                    </Link>
+                </Button>
+                <Button
+                    v-if="courseTest.term_count >= 2"
+                    variant="outline"
+                    as-child
+                >
+                    <Link :href="deck.urls.learn">
+                        <GraduationCap />
+                        Learn
                     </Link>
                 </Button>
                 <Button v-if="courseTest.term_count" variant="outline" as-child>

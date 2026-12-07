@@ -6,6 +6,7 @@ import {
     ClipboardCheck,
     FileInput,
     GalleryHorizontal,
+    GraduationCap,
     ListFilter,
     Pencil,
     Plus,
@@ -48,6 +49,7 @@ import {
     destroy,
     flashcards,
     index,
+    learn,
     results,
     store,
     test,
@@ -353,7 +355,7 @@ function deleteWord(word: VocabularyWord): void {
             description="Words for the whole course. Study them here, add them to sets, or include them in course tests."
         />
 
-        <div class="grid gap-4 sm:grid-cols-3">
+        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <component
                 :is="words.length ? Link : 'div'"
                 :href="words.length ? flashcards(course.id).url : undefined"
@@ -369,6 +371,24 @@ function deleteWord(word: VocabularyWord): void {
                     <p class="font-semibold">Flashcards</p>
                     <p class="text-sm text-muted-foreground">
                         Review every word.
+                    </p>
+                </div>
+            </component>
+            <component
+                :is="words.length >= 2 ? Link : 'div'"
+                :href="words.length >= 2 ? learn(course.id).url : undefined"
+                class="flex items-center gap-4 rounded-xl border bg-card p-5 shadow-xs transition"
+                :class="
+                    words.length >= 2
+                        ? 'hover:border-primary/40 hover:shadow-md'
+                        : 'opacity-50'
+                "
+            >
+                <GraduationCap class="size-8 text-primary" />
+                <div>
+                    <p class="font-semibold">Learn</p>
+                    <p class="text-sm text-muted-foreground">
+                        Short rounds on what you know least.
                     </p>
                 </div>
             </component>

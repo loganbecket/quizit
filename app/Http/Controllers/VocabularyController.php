@@ -114,6 +114,16 @@ class VocabularyController extends Controller
     }
 
     /**
+     * Show learn mode for a course's vocabulary.
+     */
+    public function learn(Course $course): Response|RedirectResponse
+    {
+        Gate::authorize('view', $course);
+
+        return $this->pages->learn(StudyDeck::forVocabulary($course));
+    }
+
+    /**
      * Show a practice test on a course's vocabulary.
      */
     public function test(Course $course): Response|RedirectResponse

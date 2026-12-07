@@ -90,6 +90,7 @@ export type DeckInfo = {
     urls: {
         home: string;
         flashcards: string;
+        learn: string;
         test: string;
         results: string;
         attempts: string;
