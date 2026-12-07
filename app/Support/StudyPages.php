@@ -38,6 +38,24 @@ class StudyPages
     }
 
     /**
+     * Show learn mode: short rounds of questions on the terms that the student knows
+     * least, until each one is answered right by choice and then by typing.
+     */
+    public function learn(StudyDeck $deck): Response|RedirectResponse
+    {
+        if ($deck->items->count() < 2) {
+            Inertia::flash('toast', ['type' => 'error', 'message' => __('Add at least two terms before using learn mode.')]);
+
+            return redirect($deck->urls['home']);
+        }
+
+        return Inertia::render('study/Learn', [
+            'deck' => $deck->info(),
+            'cards' => $deck->cards(request()->user()),
+        ]);
+    }
+
+    /**
      * Show the practice test. A test needs at least two terms, so a smaller deck
      * goes back to its home page with a message. `?items=c1,v2` narrows the test to those
      * terms, such as the ones missed last time; the rest still supply wrong answers.

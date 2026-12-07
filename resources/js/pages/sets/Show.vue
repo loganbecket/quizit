@@ -5,6 +5,7 @@ import {
     ChartLine,
     ClipboardCheck,
     GalleryHorizontal,
+    GraduationCap,
     Pencil,
     Star,
     Trash2,
@@ -24,7 +25,7 @@ import {
     DialogTrigger,
 } from '@/components/ui/dialog';
 import { scorePercent } from '@/lib/study';
-import { destroy, edit, flashcards, results, test } from '@/routes/sets';
+import { destroy, edit, flashcards, learn, results, test } from '@/routes/sets';
 import type { StudyCard, StudySet, TestAttempt } from '@/types';
 import { setCrumbs } from '@/lib/breadcrumbs';
 import { show as showCourse } from '@/routes/courses';
@@ -130,7 +131,7 @@ watch(
             </div>
         </div>
 
-        <div class="grid gap-4 sm:grid-cols-3">
+        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Link
                 :href="flashcards(studySet.id)"
                 class="flex items-center gap-4 rounded-xl border bg-card p-5 shadow-xs transition hover:border-primary/40 hover:shadow-md"
@@ -140,6 +141,18 @@ watch(
                     <p class="font-semibold">Flashcards</p>
                     <p class="text-sm text-muted-foreground">
                         Flip through the cards one at a time.
+                    </p>
+                </div>
+            </Link>
+            <Link
+                :href="learn(studySet.id)"
+                class="flex items-center gap-4 rounded-xl border bg-card p-5 shadow-xs transition hover:border-primary/40 hover:shadow-md"
+            >
+                <GraduationCap class="size-8 text-primary" />
+                <div>
+                    <p class="font-semibold">Learn</p>
+                    <p class="text-sm text-muted-foreground">
+                        Short rounds on what you know least.
                     </p>
                 </div>
             </Link>

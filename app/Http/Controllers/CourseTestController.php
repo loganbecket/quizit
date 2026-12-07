@@ -146,6 +146,16 @@ class CourseTestController extends Controller
     }
 
     /**
+     * Show learn mode for everything in a course test.
+     */
+    public function learn(CourseTest $courseTest): Response|RedirectResponse
+    {
+        Gate::authorize('view', $courseTest->course);
+
+        return $this->pages->learn(StudyDeck::forCourseTest($courseTest));
+    }
+
+    /**
      * Take a course test.
      */
     public function test(CourseTest $courseTest): Response|RedirectResponse

@@ -66,6 +66,7 @@ final class StudyDeck
             [
                 'home' => route('sets.show', $studySet, false),
                 'flashcards' => route('sets.flashcards', $studySet, false),
+                'learn' => route('sets.learn', $studySet, false),
                 'test' => route('sets.test', $studySet, false),
                 'results' => route('sets.results', $studySet, false),
                 'attempts' => route('sets.test-attempts.store', $studySet, false),
@@ -89,6 +90,7 @@ final class StudyDeck
             [
                 'home' => route('vocabulary.index', $course, false),
                 'flashcards' => route('vocabulary.flashcards', $course, false),
+                'learn' => route('vocabulary.learn', $course, false),
                 'test' => route('vocabulary.test', $course, false),
                 'results' => route('vocabulary.results', $course, false),
                 'attempts' => route('vocabulary.test-attempts.store', $course, false),
@@ -114,6 +116,7 @@ final class StudyDeck
             [
                 'home' => route('course-tests.show', $courseTest, false),
                 'flashcards' => route('course-tests.flashcards', $courseTest, false),
+                'learn' => route('course-tests.learn', $courseTest, false),
                 'test' => route('course-tests.test', $courseTest, false),
                 'results' => route('course-tests.show', $courseTest, false),
                 'attempts' => route('course-tests.test-attempts.store', $courseTest, false),

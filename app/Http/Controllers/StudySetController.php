@@ -193,6 +193,16 @@ class StudySetController extends Controller
     }
 
     /**
+     * Show learn mode for a study set, with any vocabulary that it includes.
+     */
+    public function learn(StudySet $studySet): Response|RedirectResponse
+    {
+        Gate::authorize('view', $studySet);
+
+        return $this->pages->learn(StudyDeck::forSet($studySet));
+    }
+
+    /**
      * Show a practice test for a study set, with any vocabulary that it includes.
      */
     public function test(StudySet $studySet): Response|RedirectResponse
