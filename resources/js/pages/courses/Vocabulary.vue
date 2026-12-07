@@ -670,7 +670,7 @@ watch(
                     v-model="addForm.memo"
                     rows="2"
                     :class="textareaClass"
-                    placeholder="For example, Vocab sheet 21"
+                    placeholder="Memo"
                 />
             </div>
             <p class="-mt-2 text-sm text-muted-foreground">
@@ -698,18 +698,14 @@ watch(
                         :id="`new-term-${row.key}`"
                         v-model="row.term"
                         :required="index === 0 || !!row.definition.trim()"
-                        :placeholder="
-                            index === 0 ? 'For example, amicus' : 'Term'
-                        "
+                        placeholder="Term"
                         :aria-label="`Term ${index + 1}`"
                     />
                     <Input
                         v-model="row.definition"
                         class="max-sm:col-start-1"
                         :required="index === 0 || !!row.term.trim()"
-                        :placeholder="
-                            index === 0 ? 'For example, friend' : 'Definition'
-                        "
+                        placeholder="Definition"
                         :aria-label="`Definition ${index + 1}`"
                     />
                     <Button
