@@ -14,11 +14,11 @@ import {
     ClipboardCheck,
     FileInput,
     GalleryHorizontal,
+    Gamepad2,
     GraduationCap,
     ListFilter,
     Pencil,
     Plus,
-    Puzzle,
     Search,
     Star,
     Trash2,
@@ -59,9 +59,9 @@ import { show as showCourse } from '@/routes/courses';
 import {
     destroy,
     flashcards,
+    games,
     index,
     learn,
-    match,
     recent,
     results,
     store,
@@ -541,7 +541,7 @@ watch(
             </component>
             <component
                 :is="words.length >= 2 ? Link : 'div'"
-                :href="words.length >= 2 ? match(course.id).url : undefined"
+                :href="words.length >= 2 ? games(course.id).url : undefined"
                 class="flex items-center gap-4 rounded-xl border bg-card p-5 shadow-xs transition"
                 :class="
                     words.length >= 2
@@ -549,11 +549,11 @@ watch(
                         : 'opacity-50'
                 "
             >
-                <Puzzle class="size-8 text-primary" />
+                <Gamepad2 class="size-8 text-primary" />
                 <div>
-                    <p class="font-semibold">Match</p>
+                    <p class="font-semibold">Games</p>
                     <p class="text-sm text-muted-foreground">
-                        Pair words with meanings against the clock.
+                        Match, falling words, asteroids, and a blitz.
                     </p>
                 </div>
             </component>

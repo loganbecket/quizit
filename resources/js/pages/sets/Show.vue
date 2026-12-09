@@ -5,9 +5,9 @@ import {
     ChartLine,
     ClipboardCheck,
     GalleryHorizontal,
+    Gamepad2,
     GraduationCap,
     Pencil,
-    Puzzle,
     Star,
     Trash2,
 } from '@lucide/vue';
@@ -30,8 +30,8 @@ import {
     destroy,
     edit,
     flashcards,
+    games,
     learn,
-    match,
     results,
     test,
 } from '@/routes/sets';
@@ -175,14 +175,14 @@ watch(
                 </div>
             </Link>
             <Link
-                :href="match(studySet.id)"
+                :href="games(studySet.id)"
                 class="flex items-center gap-4 rounded-xl border bg-card p-5 shadow-xs transition hover:border-primary/40 hover:shadow-md"
             >
-                <Puzzle class="size-8 text-primary" />
+                <Gamepad2 class="size-8 text-primary" />
                 <div>
-                    <p class="font-semibold">Match</p>
+                    <p class="font-semibold">Games</p>
                     <p class="text-sm text-muted-foreground">
-                        Pair terms with definitions against the clock.
+                        Match, falling words, asteroids, and a blitz.
                     </p>
                 </div>
             </Link>

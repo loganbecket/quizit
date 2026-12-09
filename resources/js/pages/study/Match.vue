@@ -21,11 +21,18 @@ const props = defineProps<{
     penaltyMilliseconds: number;
 }>();
 
+const gamesHref = computed(
+    () =>
+        props.deck.urls.games +
+        (props.focus.length ? `?items=${props.focus.join(',')}` : ''),
+);
+
 setLayoutProps({
-    breadcrumbs: deckCrumbs(props.deck, {
-        title: 'Match',
-        href: props.deck.urls.match,
-    }),
+    breadcrumbs: deckCrumbs(
+        props.deck,
+        { title: 'Games', href: gamesHref.value },
+        { title: 'Match', href: props.deck.urls.match },
+    ),
 });
 
 type Phase = 'ready' | 'playing' | 'finished';
@@ -266,6 +273,9 @@ function tileClass(tile: MatchTile): string {
             </p>
             <div class="flex flex-wrap justify-center gap-2">
                 <Button @click="start">Play again</Button>
+                <Button variant="outline" as-child>
+                    <Link :href="gamesHref">More games</Link>
+                </Button>
                 <Button variant="outline" as-child>
                     <Link :href="deck.urls.learn">Learn mode</Link>
                 </Button>

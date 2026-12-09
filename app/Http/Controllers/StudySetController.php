@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\ArcadeScoreRequest;
 use App\Http\Requests\MatchGameRequest;
 use App\Http\Requests\StudySetRequest;
 use App\Models\Card;
@@ -10,6 +11,7 @@ use App\Models\StarredTerm;
 use App\Models\StudySet;
 use App\Models\Unit;
 use App\Models\VocabularyWord;
+use App\Support\ArcadeGame;
 use App\Support\CourseProgress;
 use App\Support\DeckItem;
 use App\Support\StudyDeck;
@@ -229,6 +231,36 @@ class StudySetController extends Controller
         Gate::authorize('view', $studySet);
 
         return $this->pages->storeMatch($request, StudyDeck::forSet($studySet));
+    }
+
+    /**
+     * Show the games page: match and the arcade games.
+     */
+    public function games(StudySet $studySet): Response|RedirectResponse
+    {
+        Gate::authorize('view', $studySet);
+
+        return $this->pages->games(StudyDeck::forSet($studySet));
+    }
+
+    /**
+     * Show an arcade game.
+     */
+    public function game(StudySet $studySet, ArcadeGame $game): Response|RedirectResponse
+    {
+        Gate::authorize('view', $studySet);
+
+        return $this->pages->game(StudyDeck::forSet($studySet), $game);
+    }
+
+    /**
+     * Save a finished arcade game.
+     */
+    public function storeGameScore(ArcadeScoreRequest $request, StudySet $studySet, ArcadeGame $game): JsonResponse
+    {
+        Gate::authorize('view', $studySet);
+
+        return $this->pages->storeGameScore($request, StudyDeck::forSet($studySet), $game);
     }
 
     /**

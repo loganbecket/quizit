@@ -218,6 +218,12 @@ const answeredCount = computed(
         ).length,
 );
 
+const allAnswered = computed(
+    () =>
+        questions.value.length > 0 &&
+        answeredCount.value === questions.value.length,
+);
+
 const answerModes: { mode: AnswerMode; label: string }[] = [
     { mode: 'term', label: 'Term' },
     { mode: 'definition', label: 'Definition' },
@@ -354,6 +360,10 @@ async function gradeTypedAnswers(): Promise<void> {
  * Grade the test, save it with every answer, and open its review page.
  */
 async function submitTest(): Promise<void> {
+    if (!allAnswered.value) {
+        return;
+    }
+
     isSubmitted.value = true;
     isGrading.value = true;
     await gradeTypedAnswers();
@@ -797,7 +807,11 @@ function isSkipped(question: Question): boolean {
                 <span class="text-sm text-muted-foreground">
                     {{ answeredCount }} of {{ questions.length }} answered
                 </span>
-                <Button size="lg" :disabled="isSubmitted" @click="submitTest">
+                <Button
+                    size="lg"
+                    :disabled="isSubmitted || !allAnswered"
+                    @click="submitTest"
+                >
                     <Spinner v-if="isSubmitted" />
                     {{
                         isGrading
