@@ -18,7 +18,7 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property int $course_id
  * @property string $name
- * @property array{all?: bool, units?: list<int>, sets?: list<int>, vocabulary_units?: list<int>, vocabulary_without_unit?: bool, words?: list<int>} $selection
+ * @property array{all?: bool, units?: list<int>, sets?: list<int>, vocabulary_units?: list<int>, vocabulary_without_unit?: bool, memos?: list<string>, words?: list<int>} $selection
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
@@ -68,7 +68,7 @@ class CourseTest extends Model
     /**
      * Get the selection with every key present.
      *
-     * @return array{all: bool, units: list<int>, sets: list<int>, vocabulary_units: list<int>, vocabulary_without_unit: bool, words: list<int>}
+     * @return array{all: bool, units: list<int>, sets: list<int>, vocabulary_units: list<int>, vocabulary_without_unit: bool, memos: list<string>, words: list<int>}
      */
     public function normalizedSelection(): array
     {
@@ -82,6 +82,7 @@ class CourseTest extends Model
             'sets' => $ids('sets'),
             'vocabulary_units' => $ids('vocabulary_units'),
             'vocabulary_without_unit' => (bool) ($selection['vocabulary_without_unit'] ?? false),
+            'memos' => array_values(array_map(strval(...), (array) ($selection['memos'] ?? []))),
             'words' => $ids('words'),
         ];
     }

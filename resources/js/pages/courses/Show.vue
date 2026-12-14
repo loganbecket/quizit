@@ -12,6 +12,7 @@ import {
     ArrowUp,
     BookA,
     Check,
+    ClipboardCheck,
     ClipboardList,
     FolderInput,
     Pencil,
@@ -25,6 +26,7 @@ import Heading from '@/components/Heading.vue';
 import KnowledgeBar from '@/components/KnowledgeBar.vue';
 import InputError from '@/components/InputError.vue';
 import SetCard from '@/components/SetCard.vue';
+import TestStartDialog from '@/components/TestStartDialog.vue';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -46,6 +48,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { libraryCrumb } from '@/lib/breadcrumbs';
+import type { PickerData } from '@/lib/testSelection';
 import { destroy, show } from '@/routes/courses';
 import { create as createTest, show as showTest } from '@/routes/course-tests';
 import { index as vocabularyIndex } from '@/routes/vocabulary';
@@ -73,6 +76,7 @@ const props = defineProps<{
     vocabularyCount: number;
     tests: CourseTestSummary[];
     progress: KnowledgeCounts;
+    testPicker: PickerData;
 }>();
 
 const progressTotal = computed(() =>
@@ -317,9 +321,18 @@ function plural(count: number, word: string): string {
             <div
                 class="flex min-w-0 flex-col gap-3 rounded-xl border bg-card p-5"
             >
-                <div class="flex items-center gap-4">
+                <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
                     <ClipboardList class="size-8 shrink-0 text-primary" />
                     <p class="flex-1 font-semibold">Tests</p>
+                    <TestStartDialog
+                        v-if="progressTotal >= 2"
+                        :data="testPicker"
+                    >
+                        <Button size="sm" class="shrink-0">
+                            <ClipboardCheck />
+                            Take a test
+                        </Button>
+                    </TestStartDialog>
                     <Button
                         size="sm"
                         variant="outline"

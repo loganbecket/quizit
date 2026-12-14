@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, router, setLayoutProps } from '@inertiajs/vue3';
-import { ClipboardList, Star } from '@lucide/vue';
+import { CircleHelp, ClipboardList, Star } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -140,6 +140,10 @@ const mix = ref<QuestionMix>(savedSettings.mix);
 const questionLimit = ref<number>(testCards.value.length);
 const questions = ref<Question[]>([]);
 const answers = ref<Record<string, string>>({});
+// Questions where the student chose "I don't know". They count as wrong, and their terms get a star.
+const dontKnow = ref<Record<string, boolean>>({});
+// The value of "I don't know" in a matching question's list. No answer can equal it.
+const DONT_KNOW = '\u0000dont-know';
 // Once submitted, the answers are locked while the test is saved and the review page opens.
 const isSubmitted = ref(false);
 const isGrading = ref(false);
@@ -215,7 +219,9 @@ const questionNumbers = computed(() => {
 const answeredCount = computed(
     () =>
         questions.value.filter(
-            (question) => (answers.value[question.key] ?? '').trim() !== '',
+            (question) =>
+                dontKnow.value[question.key] === true ||
+                (answers.value[question.key] ?? '').trim() !== '',
         ).length,
 );
 
@@ -283,6 +289,7 @@ function startTest(cards: DeckCard[], limit: number): void {
         },
     );
     answers.value = {};
+    dontKnow.value = {};
     acceptedByGrader.value = {};
     isSubmitted.value = false;
     isStarted.value = true;
@@ -295,8 +302,24 @@ if (isRetake && props.focus.length && testCards.value.length) {
 }
 
 function setAnswer(question: Question, answer: string): void {
+    if (isSubmitted.value) {
+        return;
+    }
+
+    if (answer === DONT_KNOW) {
+        chooseDontKnow(question);
+
+        return;
+    }
+
+    answers.value[question.key] = answer;
+    delete dontKnow.value[question.key];
+}
+
+function chooseDontKnow(question: Question): void {
     if (!isSubmitted.value) {
-        answers.value[question.key] = answer;
+        delete answers.value[question.key];
+        dontKnow.value[question.key] = true;
     }
 }
 
@@ -389,6 +412,7 @@ async function submitTest(): Promise<void> {
                         ? question.options
                         : null,
                 accepted: acceptedByGrader.value[question.key] === true,
+                dont_know: dontKnow.value[question.key] === true,
             })),
         },
         {
@@ -686,7 +710,11 @@ function isSkipped(question: Question): boolean {
                             <select
                                 class="h-9 rounded-md border border-input bg-background px-3 text-sm shadow-xs disabled:opacity-80"
                                 :aria-label="`${answerLabel(question.side)} for ${question.prompt}`"
-                                :value="answers[question.key] ?? ''"
+                                :value="
+                                    dontKnow[question.key]
+                                        ? DONT_KNOW
+                                        : (answers[question.key] ?? '')
+                                "
                                 :disabled="isSubmitted"
                                 @change="
                                     setAnswer(
@@ -711,6 +739,7 @@ function isSkipped(question: Question): boolean {
                                             : option
                                     }}
                                 </option>
+                                <option :value="DONT_KNOW">I don't know</option>
                             </select>
                         </div>
                     </template>
@@ -803,6 +832,21 @@ function isSkipped(question: Question): boolean {
                                     "
                                 />
                             </template>
+
+                            <button
+                                type="button"
+                                class="flex items-center gap-1.5 self-start rounded-full border px-3 py-1.5 text-sm transition"
+                                :class="
+                                    dontKnow[question.key]
+                                        ? 'border-primary bg-primary/10 ring-2 ring-primary/40'
+                                        : 'text-muted-foreground hover:border-primary/40 hover:bg-accent hover:text-foreground'
+                                "
+                                :disabled="isSubmitted"
+                                @click="chooseDontKnow(question)"
+                            >
+                                <CircleHelp class="size-4" />
+                                I don't know
+                            </button>
                         </div>
                     </template>
                 </li>

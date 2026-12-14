@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\ArcadeScoreRequest;
 use App\Http\Requests\CourseTestRequest;
+use App\Http\Requests\CourseTestStartRequest;
 use App\Http\Requests\MatchGameRequest;
 use App\Models\Course;
 use App\Models\CourseTest;
@@ -17,6 +18,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -35,7 +37,7 @@ class CourseTestController extends Controller
         $unit = $course->units()->find($request->integer('unit'));
 
         return Inertia::render('courses/TestBuilder', [
-            ...$this->builderData($course),
+            ...self::pickerData($course),
             'courseTest' => null,
             'initial' => [
                 'name' => $unit === null ? '' : __(':unit test', ['unit' => $unit->name]),
@@ -45,6 +47,7 @@ class CourseTestController extends Controller
                     'sets' => [],
                     'vocabulary_units' => [],
                     'vocabulary_without_unit' => false,
+                    'memos' => [],
                     'words' => [],
                 ],
             ],
@@ -98,7 +101,7 @@ class CourseTestController extends Controller
         Gate::authorize('update', $courseTest->course);
 
         return Inertia::render('courses/TestBuilder', [
-            ...$this->builderData($courseTest->course),
+            ...self::pickerData($courseTest->course),
             'courseTest' => ['id' => $courseTest->id],
             'initial' => [
                 'name' => $courseTest->name,
@@ -122,6 +125,34 @@ class CourseTestController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Test saved.')]);
 
         return to_route('course-tests.show', $courseTest);
+    }
+
+    /**
+     * Start a test on what the student picked in the course page's test window. A test with
+     * the same picks is reused, so its scores add up in one place. Otherwise it is saved,
+     * named after what it covers.
+     */
+    public function start(CourseTestStartRequest $request, Course $course): RedirectResponse
+    {
+        Gate::authorize('update', $course);
+
+        $selection = $request->selection();
+        $sorted = function (array $selection): array {
+            foreach (['units', 'sets', 'vocabulary_units', 'memos', 'words'] as $key) {
+                sort($selection[$key]);
+            }
+
+            return $selection;
+        };
+
+        $courseTest = $course->tests()->get()
+            ->first(fn (CourseTest $courseTest): bool => $sorted($courseTest->normalizedSelection()) === $sorted($selection))
+            ?? $course->tests()->create([
+                'name' => self::nameFor($course, $selection),
+                'selection' => $selection,
+            ]);
+
+        return to_route('course-tests.test', $courseTest);
     }
 
     /**
@@ -226,13 +257,45 @@ class CourseTestController extends Controller
      */
     public static function describe(CourseTest $courseTest): array
     {
-        $selection = $courseTest->normalizedSelection();
+        return self::describeSelection($courseTest->course, $courseTest->normalizedSelection());
+    }
 
+    /**
+     * Name a test after what it covers, such as "Vocab sheet 1, Vocab sheet 2, and 3 more".
+     *
+     * @param  array{all: bool, units: list<int>, sets: list<int>, vocabulary_units: list<int>, vocabulary_without_unit: bool, memos: list<string>, words: list<int>}  $selection
+     */
+    public static function nameFor(Course $course, array $selection): string
+    {
+        if ($selection['all']) {
+            return __('Everything in :course', ['course' => $course->name]);
+        }
+
+        $parts = self::describeSelection($course, $selection);
+
+        if (count($parts) > 3) {
+            $parts = [...array_slice($parts, 0, 2), __(':count more', ['count' => count($parts) - 2])];
+        }
+
+        $name = count($parts) > 1
+            ? implode(', ', array_slice($parts, 0, -1)).(count($parts) > 2 ? ',' : '').' '.__('and').' '.end($parts)
+            : ($parts[0] ?? __('Practice test'));
+
+        return Str::limit($name, 250);
+    }
+
+    /**
+     * Describe what a selection includes, in short phrases such as "Unit 2" or "Gods".
+     *
+     * @param  array{all: bool, units: list<int>, sets: list<int>, vocabulary_units: list<int>, vocabulary_without_unit: bool, memos: list<string>, words: list<int>}  $selection
+     * @return list<string>
+     */
+    public static function describeSelection(Course $course, array $selection): array
+    {
         if ($selection['all']) {
             return [__('Everything in the course')];
         }
 
-        $course = $courseTest->course;
         $units = $course->units()->get()->keyBy('id');
         $parts = [];
 
@@ -255,6 +318,10 @@ class CourseTestController extends Controller
             $parts[] = __('Vocabulary without a unit');
         }
 
+        $memos = $selection['memos'];
+        natsort($memos);
+        array_push($parts, ...array_values($memos));
+
         $words = $course->vocabularyWords()->whereIn('id', $selection['words'])->count();
 
         if ($words > 0) {
@@ -265,12 +332,12 @@ class CourseTestController extends Controller
     }
 
     /**
-     * Describe a course's content for the test builder: units with their sets, and the
-     * vocabulary words with their units.
+     * Describe a course's content for picking what a test covers: units with their sets, and
+     * the vocabulary words with their units and memos.
      *
      * @return array<string, mixed>
      */
-    private function builderData(Course $course): array
+    public static function pickerData(Course $course): array
     {
         $sets = $course->studySets()
             ->withCount('cards')
@@ -293,9 +360,10 @@ class CourseTestController extends Controller
                 'sets' => $sets->where('unit_id', $unit->id)->values()->map($formatSet),
             ]),
             'setsWithoutUnit' => $sets->whereNull('unit_id')->values()->map($formatSet),
-            'words' => $course->vocabularyWords()->get(['id', 'unit_id'])->map(fn (VocabularyWord $word): array => [
+            'words' => $course->vocabularyWords()->get(['id', 'unit_id', 'memo'])->map(fn (VocabularyWord $word): array => [
                 'id' => $word->id,
                 'unit_id' => $word->unit_id,
+                'memo' => $word->memo,
             ]),
         ];
     }

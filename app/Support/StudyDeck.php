@@ -138,7 +138,7 @@ final class StudyDeck
      * Find the terms that a course test's selection covers. Whole units and "everything"
      * are read now, so they include content that was added after the test was saved.
      *
-     * @param  array{all: bool, units: list<int>, sets: list<int>, vocabulary_units: list<int>, vocabulary_without_unit: bool, words: list<int>}  $selection
+     * @param  array{all: bool, units: list<int>, sets: list<int>, vocabulary_units: list<int>, vocabulary_without_unit: bool, memos: list<string>, words: list<int>}  $selection
      * @return list<DeckItem>
      */
     public static function resolveSelection(Course $course, array $selection): array
@@ -155,6 +155,7 @@ final class StudyDeck
             ->unless($selection['all'], fn (Builder $query) => $query->where(fn (Builder $query) => $query
                 ->whereIn('unit_id', [...$selection['units'], ...$selection['vocabulary_units']])
                 ->when($selection['vocabulary_without_unit'], fn (Builder $query) => $query->orWhereNull('unit_id'))
+                ->orWhereIn('memo', $selection['memos'])
                 ->orWhereIn('id', $selection['words'])))
             ->get();
 

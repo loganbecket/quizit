@@ -58,6 +58,8 @@ class CourseController extends Controller
             'setsWithoutUnit' => $sets->whereNull('unit_id')->map(fn (StudySet $set): array => $summaries[$set->id])->values(),
             'progress' => StudyProgress::counts(TermKnowledge::forItems($request->user(), $items), array_keys($items)),
             'vocabularyCount' => $course->vocabularyWords()->count(),
+            // For the window that starts a test on picked parts of the course.
+            'testPicker' => CourseTestController::pickerData($course),
             'tests' => $course->tests()
                 ->with(['testAttempts' => fn ($attempts) => $attempts->limit(1)])
                 ->get()

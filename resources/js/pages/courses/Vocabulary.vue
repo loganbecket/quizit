@@ -397,6 +397,7 @@ function createTest(): void {
                 sets: [],
                 vocabulary_units: [],
                 vocabulary_without_unit: false,
+                memos: [],
                 words: chosenWords.value.map((word) => word.id),
             },
         }))

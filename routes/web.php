@@ -49,6 +49,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::get('courses/{course}/tests/create', [CourseTestController::class, 'create'])->name('course-tests.create');
     Route::post('courses/{course}/tests', [CourseTestController::class, 'store'])->name('course-tests.store');
+    Route::post('courses/{course}/tests/start', [CourseTestController::class, 'start'])->name('course-tests.start');
     Route::get('course-tests/{courseTest}', [CourseTestController::class, 'show'])->name('course-tests.show');
     Route::get('course-tests/{courseTest}/edit', [CourseTestController::class, 'edit'])->name('course-tests.edit');
     Route::put('course-tests/{courseTest}', [CourseTestController::class, 'update'])->name('course-tests.update');

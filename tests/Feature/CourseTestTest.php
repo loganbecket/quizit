@@ -242,3 +242,57 @@ test('users cannot see, take, or change another user\'s course test', function (
     $this->put(route('course-tests.update', $test), ['name' => 'x', 'selection' => ['all' => true]])->assertForbidden();
     $this->delete(route('course-tests.destroy', $test))->assertForbidden();
 });
+
+test('the test window starts a test on the picks and reuses it for the same picks', function () {
+    $data = examCourse();
+    $course = $data['course'];
+    $data['w1']->update(['memo' => 'Vocab sheet 2']);
+    $data['w4']->update(['memo' => 'Vocab sheet 10']);
+    $picks = ['sets' => [$data['D']->id], 'memos' => ['Vocab sheet 10', 'Vocab sheet 2']];
+
+    $this->actingAs($course->user);
+
+    $first = $this->post(route('course-tests.start', $course), ['selection' => $picks]);
+    $courseTest = $course->tests()->sole();
+    $first->assertRedirect(route('course-tests.test', $courseTest));
+
+    expect($courseTest->name)->toBe('D, Vocab sheet 2, and Vocab sheet 10')
+        ->and(termKeys($courseTest))->toBe(keysFor([$data['D']], [$data['w1'], $data['w4']]));
+
+    // The same picks in another order open the same test. Different picks make a new one.
+    $this->post(route('course-tests.start', $course), ['selection' => [...$picks, 'memos' => array_reverse($picks['memos'])]])
+        ->assertRedirect(route('course-tests.test', $courseTest));
+    $this->post(route('course-tests.start', $course), ['selection' => ['all' => true]]);
+
+    expect($course->tests()->pluck('name')->all())->toBe(['D, Vocab sheet 2, and Vocab sheet 10', "Everything in {$course->name}"]);
+});
+
+test('the test window needs two terms, and only this course\'s memos and the owner', function () {
+    $data = examCourse();
+    $course = $data['course'];
+    VocabularyWord::factory()->create(['memo' => 'Elsewhere']);
+
+    $this->actingAs($course->user)
+        ->post(route('course-tests.start', $course), ['selection' => ['memos' => ['Elsewhere']]])
+        ->assertSessionHasErrors('selection.memos.0');
+    $this->post(route('course-tests.start', $course), ['selection' => ['words' => [$data['w1']->id]]])
+        ->assertSessionHasErrors('selection');
+
+    $this->actingAs(User::factory()->create())
+        ->post(route('course-tests.start', $course), ['selection' => ['all' => true]])
+        ->assertForbidden();
+
+    expect($course->tests()->count())->toBe(0);
+});
+
+test('the course page has what the test window needs', function () {
+    $data = examCourse();
+    $data['w2']->update(['memo' => 'Sheet 1']);
+
+    $this->actingAs($data['course']->user)
+        ->get(route('courses.show', $data['course']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('testPicker.units', 2)
+            ->has('testPicker.words', 4)
+            ->where('testPicker.words.1.memo', 'Sheet 1'));
+});

@@ -6,6 +6,7 @@ import {
     CircleX,
     RotateCcw,
     Sparkles,
+    Star,
 } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import AvatarReaction from '@/components/AvatarReaction.vue';
@@ -267,6 +268,21 @@ function trueFalseKey(question: ReviewQuestion): string {
                                         ? trueFalse(question.given_answer)
                                         : question.given_answer
                                 }}
+                            </dd>
+                            <dd
+                                v-else-if="question.dont_know"
+                                class="flex items-center gap-1.5 text-red-700 dark:text-red-500"
+                            >
+                                I don't know
+                                <span
+                                    class="flex items-center gap-1 text-muted-foreground"
+                                >
+                                    ·
+                                    <Star
+                                        class="size-3.5 fill-amber-400 text-amber-500"
+                                    />
+                                    Starred
+                                </span>
                             </dd>
                             <dd v-else class="text-red-700 dark:text-red-500">
                                 Skipped

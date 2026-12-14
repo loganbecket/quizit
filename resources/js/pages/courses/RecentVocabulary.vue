@@ -137,6 +137,7 @@ function saveTest(): void {
                 sets: [],
                 vocabulary_units: [],
                 vocabulary_without_unit: false,
+                memos: [],
                 words: props.words.map((word) => word.id),
             },
         }))

@@ -22,6 +22,7 @@ use Illuminate\Support\Carbon;
  * @property int|null $position
  * @property string|null $answer_side
  * @property string|null $given_answer
+ * @property bool $dont_know
  * @property string|null $shown_answer
  * @property list<string>|null $options
  * @property bool $correct
@@ -29,7 +30,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['card_id', 'vocabulary_word_id', 'term', 'definition', 'question_kind', 'position', 'answer_side', 'given_answer', 'shown_answer', 'options', 'correct', 'accepted_by_grader'])]
+#[Fillable(['card_id', 'vocabulary_word_id', 'term', 'definition', 'question_kind', 'position', 'answer_side', 'given_answer', 'dont_know', 'shown_answer', 'options', 'correct', 'accepted_by_grader'])]
 class TestAttemptAnswer extends Model
 {
     /**
@@ -46,6 +47,7 @@ class TestAttemptAnswer extends Model
     {
         return [
             'correct' => 'boolean',
+            'dont_know' => 'boolean',
             'accepted_by_grader' => 'boolean',
             'options' => 'array',
         ];

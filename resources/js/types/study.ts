@@ -112,6 +112,8 @@ export type CourseTestSelection = {
     sets: number[];
     vocabulary_units: number[];
     vocabulary_without_unit: boolean;
+    // Vocabulary words that share a memo, such as "Vocab sheet 3".
+    memos: string[];
     words: number[];
 };
 
@@ -174,6 +176,8 @@ export type ReviewQuestion = {
     prompt: string | null;
     correct_answer: string | null;
     given_answer: string | null;
+    // The student chose "I don't know". The term got a star.
+    dont_know: boolean;
     shown_answer: string | null;
     options: string[] | null;
     correct: boolean;

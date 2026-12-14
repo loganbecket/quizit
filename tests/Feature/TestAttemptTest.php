@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\StarredTerm;
 use App\Models\StudySet;
 use App\Models\TestAttempt;
 use App\Models\User;
@@ -165,4 +166,33 @@ test('the set page shows the test count and last score', function () {
             ->where('testCount', 1)
             ->where('lastScore.correct_count', 1)
         );
+});
+
+test('an "I don\'t know" answer counts as wrong and stars the term', function () {
+    $user = User::factory()->create();
+    $studySet = setWithTerms($user, ['Apollo', 'Stola']);
+    $cards = $studySet->cards()->get()->keyBy('term');
+
+    $this->actingAs($user);
+    $this->post(route('sets.test-attempts.store', $studySet), [
+        'answers' => [
+            // Even an answer that claims to be right counts as wrong when the student didn't know it.
+            ['item' => 'c'.$cards['Apollo']->id, 'kind' => 'written', 'correct' => true, 'side' => 'term', 'answer' => 'Apollo', 'dont_know' => true],
+            ['item' => 'c'.$cards['Stola']->id, 'kind' => 'written', 'correct' => true, 'side' => 'term', 'answer' => 'Stola'],
+        ],
+    ])->assertRedirect();
+
+    $testAttempt = $studySet->testAttempts()->sole();
+    $apollo = $testAttempt->answers()->where('term', 'Apollo')->sole();
+
+    expect($testAttempt->correct_count)->toBe(1)
+        ->and($apollo->correct)->toBeFalse()
+        ->and($apollo->dont_know)->toBeTrue()
+        ->and($apollo->given_answer)->toBeNull()
+        ->and(StarredTerm::where('user_id', $user->id)->pluck('card_id')->all())->toBe([$cards['Apollo']->id]);
+
+    $this->get(route('test-attempts.show', $testAttempt))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('questions.0.dont_know', true)
+            ->where('questions.1.dont_know', false));
 });

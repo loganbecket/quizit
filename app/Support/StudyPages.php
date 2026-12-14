@@ -9,6 +9,7 @@ use App\Http\Requests\MatchGameRequest;
 use App\Http\Requests\TestAttemptRequest;
 use App\Models\ArcadeScore;
 use App\Models\MatchGame;
+use App\Models\StarredTerm;
 use App\Models\StudyEvent;
 use App\Models\TestAttempt;
 use App\Models\TestAttemptAnswer;
@@ -269,6 +270,7 @@ class StudyPages
                 'prompt' => $side === null ? null : ($side === 'term' ? $answer->definition : $answer->term),
                 'correct_answer' => $side === null ? null : ($side === 'term' ? $answer->term : $answer->definition),
                 'given_answer' => $answer->given_answer,
+                'dont_know' => $answer->dont_know,
                 'shown_answer' => $answer->shown_answer,
                 'options' => $answer->options,
                 'correct' => $answer->correct,
@@ -388,6 +390,7 @@ class StudyPages
                     'position' => $index,
                     'answer_side' => $answer['side'],
                     'given_answer' => $answer['answer'],
+                    'dont_know' => $answer['dont_know'],
                     'shown_answer' => $answer['kind'] === 'true_false' ? $answer['shown'] : null,
                     'options' => in_array($answer['kind'], ['multiple_choice', 'matching'], true) ? $answer['options'] : null,
                     'correct' => $answer['correct'],
@@ -400,6 +403,11 @@ class StudyPages
                 /** @var DeckItem $item */
                 $item = $deck->find($answer['item']);
                 StudyEvent::record($request->user(), $item, 'test', $answer['kind'], $answer['correct']);
+
+                // A term that the student didn't know gets a star, so it is easy to study later.
+                if ($answer['dont_know']) {
+                    StarredTerm::set($request->user(), $item, true);
+                }
             }
 
             return $testAttempt;
