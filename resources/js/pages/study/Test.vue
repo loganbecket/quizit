@@ -25,6 +25,7 @@ import type {
     QuestionMix,
 } from '@/lib/testQuestions';
 import { deckCrumbs } from '@/lib/breadcrumbs';
+import { celebrate } from '@/lib/confetti';
 import type { DeckCard, DeckInfo } from '@/types';
 
 const props = defineProps<{
@@ -391,6 +392,12 @@ async function submitTest(): Promise<void> {
             })),
         },
         {
+            // A perfect score gets confetti, which keeps falling on the review page.
+            onSuccess: () => {
+                if (questions.value.every(isRight)) {
+                    celebrate();
+                }
+            },
             onError: () => {
                 isSubmitted.value = false;
             },

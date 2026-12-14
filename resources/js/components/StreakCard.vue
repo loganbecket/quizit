@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { usePage } from '@inertiajs/vue3';
 import { Flame } from '@lucide/vue';
-import { computed } from 'vue';
-import { computeStreak } from '@/lib/streak';
+import { computed, onMounted } from 'vue';
+import { celebrate } from '@/lib/confetti';
+import { computeStreak, dayKey, isStreakMilestone } from '@/lib/streak';
 
 /**
  * The student's daily streak and the last seven days of study.
@@ -11,6 +13,26 @@ const props = defineProps<{
 }>();
 
 const streak = computed(() => computeStreak(props.studyHours));
+
+const userId = usePage().props.auth.user.id;
+
+// A streak milestone, such as 7 days, gets confetti once, on the day the student reaches it.
+onMounted(() => {
+    const { current, studiedToday } = streak.value;
+
+    if (!studiedToday || !isStreakMilestone(current)) {
+        return;
+    }
+
+    const key = `quizit:streak-confetti:${userId}:${current}:${dayKey(new Date())}`;
+
+    if (localStorage.getItem(key)) {
+        return;
+    }
+
+    localStorage.setItem(key, '1');
+    celebrate();
+});
 
 const message = computed(() => {
     if (streak.value.studiedToday) {

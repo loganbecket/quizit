@@ -2,12 +2,13 @@
 import { Head, Link, setLayoutProps } from '@inertiajs/vue3';
 import { Check, GraduationCap, Star, X } from '@lucide/vue';
 import { useEventListener } from '@vueuse/core';
-import { computed, nextTick, ref } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import KnowledgeBadge from '@/components/KnowledgeBadge.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { deckCrumbs } from '@/lib/breadcrumbs';
+import { celebrate } from '@/lib/confetti';
 import { postJson } from '@/lib/http';
 import { afterAnswer, learnOrder, learnQuestion, nextRound } from '@/lib/learn';
 import type { LearnTerm } from '@/lib/learn';
@@ -106,6 +107,20 @@ const doneCount = computed(
         active.value.filter((term) => term.stage !== 'done').length,
 );
 const currentTerm = computed(() => active.value[turn.value]);
+
+// Learning every term in the session gets confetti. Stopping early does not.
+watch(
+    () => phase.value,
+    (value) => {
+        if (
+            value === 'finished' &&
+            sessionCards.value.length > 0 &&
+            doneCount.value === sessionCards.value.length
+        ) {
+            celebrate();
+        }
+    },
+);
 
 const promptLabel = (side: AnswerSide) =>
     side === 'term' ? 'Definition' : 'Term';

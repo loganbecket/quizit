@@ -1,4 +1,5 @@
 import { computed, ref } from 'vue';
+import { celebrate } from '@/lib/confetti';
 import { sounds } from '@/lib/gameSounds';
 import { STARTING_LIVES, playableCards } from '@/lib/games';
 import type { ArcadeGameInfo } from '@/lib/games';
@@ -110,6 +111,7 @@ export function useArcadeGame(props: ArcadeGameProps) {
 
         if (isNewBest.value && score.value > 0) {
             sounds.newBest();
+            celebrate();
         } else {
             sounds.gameOver();
         }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeStreak } from '@/lib/streak';
+import { computeStreak, isStreakMilestone } from '@/lib/streak';
 
 // Study times in the runner's own time zone, at noon on each day.
 function at(year: number, month: number, day: number): string {
@@ -76,5 +76,14 @@ describe('computeStreak', () => {
             false,
             true,
         ]);
+    });
+});
+
+describe('isStreakMilestone', () => {
+    it('picks out the streak lengths that get confetti', () => {
+        expect(isStreakMilestone(7)).toBe(true);
+        expect(isStreakMilestone(30)).toBe(true);
+        expect(isStreakMilestone(8)).toBe(false);
+        expect(isStreakMilestone(0)).toBe(false);
     });
 });

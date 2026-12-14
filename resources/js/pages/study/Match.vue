@@ -5,6 +5,7 @@ import { useIntervalFn } from '@vueuse/core';
 import { computed, ref } from 'vue';
 import { Button } from '@/components/ui/button';
 import { deckCrumbs } from '@/lib/breadcrumbs';
+import { celebrate } from '@/lib/confetti';
 import { postJson } from '@/lib/http';
 import { buildBoard, formatSeconds, isPair } from '@/lib/match';
 import type { MatchTile } from '@/lib/match';
@@ -151,6 +152,10 @@ async function finish(): Promise<void> {
             best.value ?? finalMilliseconds.value,
             finalMilliseconds.value,
         );
+    }
+
+    if (isNewBest.value) {
+        celebrate();
     }
 }
 

@@ -72,3 +72,10 @@ export function computeStreak(
 
     return { current, longest, studiedToday, week };
 }
+
+/** Streak lengths that get confetti. */
+const STREAK_MILESTONES = [3, 7, 14, 30, 50, 100, 200, 365];
+
+export function isStreakMilestone(days: number): boolean {
+    return STREAK_MILESTONES.includes(days);
+}
