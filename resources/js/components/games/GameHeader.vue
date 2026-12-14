@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Heart, Trophy, Volume2, VolumeX } from '@lucide/vue';
+import AvatarReaction from '@/components/AvatarReaction.vue';
 import { soundOn } from '@/lib/gameSounds';
 import { STARTING_LIVES, formatScore } from '@/lib/games';
 
@@ -15,7 +16,10 @@ defineProps<{
 
 <template>
     <div class="flex flex-wrap items-center justify-between gap-3">
-        <h1 class="text-xl font-semibold tracking-tight">{{ title }}</h1>
+        <div class="flex items-center gap-3">
+            <AvatarReaction class="size-10" />
+            <h1 class="text-xl font-semibold tracking-tight">{{ title }}</h1>
+        </div>
         <div class="flex items-center gap-4 text-sm text-muted-foreground">
             <slot />
             <span

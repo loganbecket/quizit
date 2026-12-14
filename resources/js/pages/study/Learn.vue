@@ -7,6 +7,8 @@ import KnowledgeBadge from '@/components/KnowledgeBadge.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
+import AvatarReaction from '@/components/AvatarReaction.vue';
+import { react } from '@/lib/avatarReaction';
 import { deckCrumbs } from '@/lib/breadcrumbs';
 import { celebrate } from '@/lib/confetti';
 import { postJson } from '@/lib/http';
@@ -210,6 +212,7 @@ async function answer(given: string): Promise<void> {
     }
 
     result.value = correct ? 'right' : 'wrong';
+    react(correct ? 'right' : 'wrong');
 
     if (correct) {
         roundRight.value++;
@@ -303,9 +306,12 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
 
     <div class="mx-auto flex w-full max-w-3xl flex-col gap-6 p-4 md:p-6">
         <div class="flex flex-wrap items-center justify-between gap-3">
-            <h1 class="text-xl font-semibold tracking-tight">
-                Learn: {{ deck.title }}
-            </h1>
+            <div class="flex items-center gap-3">
+                <AvatarReaction class="size-10" />
+                <h1 class="text-xl font-semibold tracking-tight">
+                    Learn: {{ deck.title }}
+                </h1>
+            </div>
             <span
                 v-if="phase !== 'setup'"
                 class="text-sm text-muted-foreground"

@@ -357,3 +357,26 @@ function stars(): string {
             `<polygon transform="translate(${x} ${y}) scale(${s * 1.3})" points="${points}" fill="#ffd23f" stroke="#f4a300" stroke-width="1.5" stroke-linejoin="round"/>`,
     ).join('');
 }
+
+/**
+ * Faces that the avatar makes while a student studies: heart eyes for a right answer, a
+ * surprised "Oh!" for a miss, and a cheer or a wink for a test score.
+ */
+const MOODS = {
+    right: { eyes: 'hearts', eyebrows: 'raisedExcited', mouth: 'smile' },
+    wrong: { eyes: 'surprised', eyebrows: 'raisedExcited', mouth: 'disbelief' },
+    cheer: { eyes: 'happy', eyebrows: 'raisedExcitedNatural', mouth: 'smile' },
+    wink: { eyes: 'wink', eyebrows: 'default', mouth: 'twinkle' },
+} as const;
+
+export type AvatarMood = keyof typeof MOODS;
+
+/**
+ * The avatar with the face of a mood in place of its own face.
+ */
+export function withMood(
+    choices: AvatarChoices,
+    mood: AvatarMood | null,
+): AvatarChoices {
+    return mood ? { ...choices, ...MOODS[mood] } : choices;
+}

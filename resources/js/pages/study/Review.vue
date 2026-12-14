@@ -8,7 +8,9 @@ import {
     Sparkles,
 } from '@lucide/vue';
 import { computed, ref } from 'vue';
+import AvatarReaction from '@/components/AvatarReaction.vue';
 import { Button } from '@/components/ui/button';
+import type { AvatarMood } from '@/lib/avatar';
 import { deckCrumbs } from '@/lib/breadcrumbs';
 import { formatTakenAt, scorePercent } from '@/lib/study';
 import { questionKinds } from '@/lib/testQuestions';
@@ -43,6 +45,17 @@ setLayoutProps({
 const kindLabels = Object.fromEntries(
     questionKinds.map(({ kind, label }) => [kind, label]),
 ) as Record<QuestionKindName, string>;
+
+// The avatar cheers a test score: heart eyes for a perfect score and a wink for a low one.
+const scoreMood = computed<AvatarMood>(() => {
+    const { correct_count, question_count } = props.attempt;
+
+    if (correct_count === question_count) {
+        return 'right';
+    }
+
+    return scorePercent(props.attempt) >= 70 ? 'cheer' : 'wink';
+});
 
 const missed = computed(() =>
     props.questions.filter((question) => !question.correct),
@@ -108,14 +121,17 @@ function trueFalseKey(question: ReviewQuestion): string {
                         Taken {{ formatTakenAt(attempt) }}
                     </p>
                 </div>
-                <div class="text-right">
-                    <p class="text-4xl font-semibold tabular-nums">
-                        {{ scorePercent(attempt) }}%
-                    </p>
-                    <p class="text-sm text-muted-foreground">
-                        {{ attempt.correct_count }} of
-                        {{ attempt.question_count }} correct
-                    </p>
+                <div class="flex items-center gap-4 text-right">
+                    <AvatarReaction :mood="scoreMood" class="size-16" />
+                    <div>
+                        <p class="text-4xl font-semibold tabular-nums">
+                            {{ scorePercent(attempt) }}%
+                        </p>
+                        <p class="text-sm text-muted-foreground">
+                            {{ attempt.correct_count }} of
+                            {{ attempt.question_count }} correct
+                        </p>
+                    </div>
                 </div>
             </div>
             <div class="flex flex-wrap gap-2">

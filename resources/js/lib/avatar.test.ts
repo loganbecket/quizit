@@ -4,6 +4,7 @@ import {
     avatarSvg,
     hidesHair,
     usesHatColor,
+    withMood,
 } from '@/lib/avatar';
 import type { AvatarChoices } from '@/types';
 
@@ -76,5 +77,19 @@ describe('hats', () => {
         expect(usesHatColor('partyHat')).toBe(true);
         expect(usesHatColor('hijab')).toBe(true);
         expect(usesHatColor('crown')).toBe(false);
+    });
+});
+
+describe('withMood', () => {
+    it('swaps in the face of the mood and keeps everything else', () => {
+        const happy = withMood(choices, 'right');
+
+        expect(happy.eyes).toBe('hearts');
+        expect(happy.mouth).toBe('smile');
+        expect(happy.hair).toBe(choices.hair);
+    });
+
+    it('keeps the avatar as it is with no mood', () => {
+        expect(withMood(choices, null)).toBe(choices);
     });
 });

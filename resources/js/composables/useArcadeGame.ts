@@ -1,4 +1,5 @@
 import { computed, ref } from 'vue';
+import { react } from '@/lib/avatarReaction';
 import { celebrate } from '@/lib/confetti';
 import { sounds } from '@/lib/gameSounds';
 import { STARTING_LIVES, playableCards } from '@/lib/games';
@@ -49,6 +50,7 @@ export function useArcadeGame(props: ArcadeGameProps) {
         score.value += points;
         correct.value++;
         sounds.right();
+        react('right');
     }
 
     /**
@@ -61,6 +63,7 @@ export function useArcadeGame(props: ArcadeGameProps) {
         }
 
         sounds.wrong();
+        react('wrong');
 
         if (!costsLife) {
             return true;
