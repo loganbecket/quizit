@@ -613,7 +613,7 @@ watch(
         </div>
 
         <form
-            class="grid gap-4 rounded-xl border bg-muted/30 p-4"
+            class="flat-fill grid gap-4 rounded-xl border bg-muted/30 p-4"
             @submit.prevent="addWords"
         >
             <div class="flex flex-wrap items-center justify-between gap-2">
@@ -773,7 +773,9 @@ watch(
         </form>
 
         <section class="grid gap-3">
-            <div class="flex flex-wrap items-end justify-between gap-3">
+            <div
+                class="flat-panel flex flex-wrap items-end justify-between gap-3"
+            >
                 <h2 class="text-lg font-semibold">
                     Words ({{ words.length }})
                 </h2>
@@ -895,7 +897,7 @@ watch(
 
             <p
                 v-if="words.length === 0"
-                class="rounded-xl border border-dashed p-8 text-center text-muted-foreground"
+                class="rounded-xl border border-dashed bg-background p-8 text-center text-muted-foreground"
             >
                 No words yet. Add some above.
             </p>

@@ -63,7 +63,7 @@ const headline = computed(() => {
         </div>
 
         <section v-if="missed.length" class="grid gap-3">
-            <h2 class="text-lg font-semibold">Terms to review</h2>
+            <h2 class="flat-panel text-lg font-semibold">Terms to review</h2>
             <ul class="grid gap-2">
                 <li
                     v-for="card in missed"

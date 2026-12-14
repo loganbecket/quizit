@@ -207,7 +207,7 @@ function kindList(attempt: ResultAttempt): string {
             </div>
 
             <section class="grid gap-3">
-                <h2 class="text-lg font-semibold">Test history</h2>
+                <h2 class="flat-panel text-lg font-semibold">Test history</h2>
                 <div class="overflow-x-auto rounded-xl border bg-card">
                     <table class="w-full text-sm">
                         <thead class="text-left text-muted-foreground">

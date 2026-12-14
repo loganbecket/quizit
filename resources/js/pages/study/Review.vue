@@ -158,7 +158,7 @@ function trueFalseKey(question: ReviewQuestion): string {
 
         <p
             v-if="!detailed"
-            class="rounded-xl border border-dashed p-4 text-sm text-muted-foreground"
+            class="rounded-xl border border-dashed bg-background p-4 text-sm text-muted-foreground"
         >
             This test was taken before answers were saved, so it shows only
             which terms you got right and wrong.

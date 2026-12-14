@@ -55,7 +55,9 @@ setLayoutProps({
     <Head :title="courseTest.name" />
 
     <div class="mx-auto flex w-full max-w-4xl flex-col gap-8 p-4 md:p-6">
-        <div class="flex flex-wrap items-start justify-between gap-4">
+        <div
+            class="flat-panel flex flex-wrap items-start justify-between gap-4"
+        >
             <div class="grid gap-3">
                 <Heading
                     :title="courseTest.name"

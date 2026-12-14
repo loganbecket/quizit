@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Settings;
 
+use App\Support\BackgroundDesigns;
 use App\Support\Themes;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -17,7 +18,8 @@ class AppearanceUpdateRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'theme' => ['required', 'string', Rule::in(Themes::keys())],
+            'theme' => ['required_without:background_design', 'string', Rule::in(Themes::keys())],
+            'background_design' => ['required_without:theme', 'string', Rule::in(BackgroundDesigns::keys())],
         ];
     }
 }

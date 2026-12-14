@@ -25,11 +25,12 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $two_factor_confirmed_at
  * @property string|null $remember_token
  * @property string|null $theme
+ * @property string|null $background_design
  * @property array<string, string|list<string>> $avatar
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['name', 'email', 'password', 'theme', 'avatar'])]
+#[Fillable(['name', 'email', 'password', 'theme', 'background_design', 'avatar'])]
 #[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
 class User extends Authenticatable implements MustVerifyEmail
 {

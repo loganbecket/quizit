@@ -33,8 +33,11 @@ setLayoutProps({
     <Head :title="`Results: ${deck.title}`" />
 
     <div class="mx-auto flex w-full max-w-4xl flex-col gap-8 p-4 md:p-6">
-        <div class="flex flex-wrap items-start justify-between gap-4">
+        <div
+            class="flat-panel mb-8 flex flex-wrap items-start justify-between gap-4"
+        >
             <Heading
+                class="mb-0!"
                 :title="`Results: ${deck.title}`"
                 description="Your practice test scores"
             />

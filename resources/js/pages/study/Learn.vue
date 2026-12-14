@@ -305,7 +305,9 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
     <Head :title="`Learn: ${deck.title}`" />
 
     <div class="mx-auto flex w-full max-w-3xl flex-col gap-6 p-4 md:p-6">
-        <div class="flex flex-wrap items-center justify-between gap-3">
+        <div
+            class="flat-panel flex flex-wrap items-center justify-between gap-3"
+        >
             <div class="flex items-center gap-3">
                 <AvatarReaction class="size-10" />
                 <h1 class="text-xl font-semibold tracking-tight">

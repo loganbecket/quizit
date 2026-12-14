@@ -83,7 +83,9 @@ watch(
     <Head :title="studySet.title" />
 
     <div class="mx-auto flex w-full max-w-4xl flex-col gap-8 p-4 md:p-6">
-        <div class="flex flex-wrap items-start justify-between gap-4">
+        <div
+            class="flat-panel mb-8 flex flex-wrap items-start justify-between gap-4"
+        >
             <div class="grid gap-2">
                 <Link
                     v-if="studySet.course"
@@ -96,6 +98,7 @@ watch(
                     >
                 </Link>
                 <Heading
+                    class="mb-0!"
                     :title="studySet.title"
                     :description="studySet.description ?? undefined"
                 />
@@ -218,7 +221,9 @@ watch(
         </div>
 
         <section class="grid gap-3">
-            <div class="flex flex-wrap items-baseline justify-between gap-2">
+            <div
+                class="flat-panel flex flex-wrap items-baseline justify-between gap-2"
+            >
                 <h2 class="text-lg font-semibold">
                     Terms in this set ({{ cards.length }})
                 </h2>
@@ -267,7 +272,7 @@ watch(
         </section>
 
         <section v-if="vocabulary.length" class="grid gap-3">
-            <div>
+            <div class="flat-panel">
                 <h2 class="text-lg font-semibold">
                     Vocabulary from {{ studySet.course?.name }} ({{
                         vocabulary.length

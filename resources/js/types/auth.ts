@@ -7,6 +7,7 @@ export type User = {
     avatar: AvatarChoices;
     email_verified_at: string | null;
     theme: string | null;
+    background_design: string | null;
     created_at: string;
     updated_at: string;
     [key: string]: unknown;

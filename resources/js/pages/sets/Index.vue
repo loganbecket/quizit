@@ -39,8 +39,10 @@ function plural(count: number, word: string): string {
     <Head title="Library" />
 
     <div class="mx-auto flex w-full max-w-5xl flex-col gap-8 p-4 md:p-6">
-        <div class="flex flex-wrap items-start justify-between gap-4">
-            <div class="flex items-start gap-4">
+        <div
+            class="flat-panel mb-8 flex flex-wrap items-center justify-between gap-4"
+        >
+            <div class="flex items-center gap-4">
                 <Link
                     :href="editAvatar()"
                     class="shrink-0 rounded-full transition outline-none hover:scale-105 focus-visible:ring-[3px] focus-visible:ring-ring/50"
@@ -54,6 +56,7 @@ function plural(count: number, word: string): string {
                     />
                 </Link>
                 <Heading
+                    class="mb-0!"
                     title="Library"
                     description="Your courses and sets. Pick a set to study it."
                 />
@@ -81,7 +84,7 @@ function plural(count: number, word: string): string {
 
         <div
             v-if="courses.length === 0 && studySets.length === 0"
-            class="flex flex-col items-center gap-4 rounded-xl border border-dashed p-12 text-center"
+            class="flex flex-col items-center gap-4 rounded-xl border border-dashed bg-background p-12 text-center"
         >
             <Layers class="size-10 text-muted-foreground" />
             <div>
@@ -97,7 +100,7 @@ function plural(count: number, word: string): string {
         </div>
 
         <section v-if="courses.length" class="grid gap-3">
-            <h2 class="text-lg font-semibold">Courses</h2>
+            <h2 class="flat-panel text-lg font-semibold">Courses</h2>
             <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 <Link
                     v-for="course in courses"
@@ -134,7 +137,7 @@ function plural(count: number, word: string): string {
         </section>
 
         <section v-if="studySets.length" class="grid gap-3">
-            <div v-if="courses.length">
+            <div v-if="courses.length" class="flat-panel">
                 <h2 class="text-lg font-semibold">Sets not in a course</h2>
                 <p class="text-sm text-muted-foreground">
                     Use the folder button on a set to move it into a course.

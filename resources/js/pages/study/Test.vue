@@ -427,7 +427,7 @@ function isSkipped(question: Question): boolean {
     <Head :title="`Test: ${deck.title}`" />
 
     <div class="mx-auto flex w-full max-w-3xl flex-col gap-6 p-4 md:p-6">
-        <h1 class="text-xl font-semibold tracking-tight">
+        <h1 class="flat-panel text-xl font-semibold tracking-tight">
             {{ deck.title }}
         </h1>
 

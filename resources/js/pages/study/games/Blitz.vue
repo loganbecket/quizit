@@ -256,7 +256,9 @@ function cardClass(): string {
                 </Button>
             </div>
 
-            <div class="flex min-h-12 flex-col items-center gap-1 text-center">
+            <div
+                class="flat-panel flex min-h-12 flex-col items-center gap-1 text-center"
+            >
                 <p
                     v-if="multiplier > 1"
                     class="rounded-full bg-amber-500/15 px-3 py-0.5 text-sm font-semibold text-amber-600 dark:text-amber-400"

@@ -301,7 +301,7 @@ function submit(): void {
 
         <section
             v-if="courseVocabulary.length"
-            class="grid gap-3 rounded-xl border bg-muted/30 p-4"
+            class="flat-fill grid gap-3 rounded-xl border bg-muted/30 p-4"
         >
             <div>
                 <h2 class="text-lg font-semibold">
@@ -342,7 +342,7 @@ function submit(): void {
 
         <div
             v-if="showImport"
-            class="grid gap-4 rounded-xl border bg-muted/40 p-4"
+            class="flat-fill grid gap-4 rounded-xl border bg-muted/40 p-4"
         >
             <div class="grid gap-2">
                 <Label for="import-text">Paste your terms</Label>

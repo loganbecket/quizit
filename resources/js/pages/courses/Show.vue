@@ -214,8 +214,11 @@ function plural(count: number, word: string): string {
     <Head :title="course.name" />
 
     <div class="mx-auto flex w-full max-w-5xl flex-col gap-8 p-4 md:p-6">
-        <div class="flex flex-wrap items-start justify-between gap-4">
+        <div
+            class="flat-panel mb-8 flex flex-wrap items-start justify-between gap-4"
+        >
             <Heading
+                class="mb-0!"
                 :title="course.name"
                 :description="course.description ?? undefined"
             />
@@ -366,7 +369,7 @@ function plural(count: number, word: string): string {
 
         <p
             v-if="units.length === 0 && setsWithoutUnit.length === 0"
-            class="rounded-xl border border-dashed p-8 text-center text-muted-foreground"
+            class="rounded-xl border border-dashed bg-background p-8 text-center text-muted-foreground"
         >
             This course is empty. Add a unit below, then add sets to it.
         </p>
@@ -376,7 +379,7 @@ function plural(count: number, word: string): string {
                 units.length &&
                 (units.some((u) => u.sets.length) || setsWithoutUnit.length)
             "
-            class="-mt-4 text-sm text-muted-foreground"
+            class="flat-panel -mt-4 text-sm text-muted-foreground"
         >
             Drag a set onto another unit to move it, or use the folder button on
             the set.
@@ -391,7 +394,9 @@ function plural(count: number, word: string): string {
             @dragleave="dragLeave"
             @drop.prevent="drop(unit.id)"
         >
-            <div class="flex flex-wrap items-center justify-between gap-3">
+            <div
+                class="flat-panel flex flex-wrap items-center justify-between gap-3"
+            >
                 <form
                     v-if="editingUnitId === unit.id"
                     class="flex flex-1 flex-wrap items-center gap-2"
@@ -572,7 +577,7 @@ function plural(count: number, word: string): string {
             </div>
             <p
                 v-else
-                class="rounded-xl border border-dashed p-4 text-sm text-muted-foreground"
+                class="rounded-xl border border-dashed bg-background p-4 text-sm text-muted-foreground"
             >
                 {{ dragged ? 'Drop a set here.' : 'No sets in this unit yet.' }}
             </p>
@@ -586,7 +591,7 @@ function plural(count: number, word: string): string {
             @dragleave="dragLeave"
             @drop.prevent="drop(null)"
         >
-            <div>
+            <div class="flat-panel">
                 <h2 class="text-lg font-semibold">No unit</h2>
                 <p class="text-sm text-muted-foreground">
                     Sets in this course that are not in a unit.
@@ -633,14 +638,14 @@ function plural(count: number, word: string): string {
             </div>
             <p
                 v-else
-                class="rounded-xl border border-dashed p-4 text-sm text-muted-foreground"
+                class="rounded-xl border border-dashed bg-background p-4 text-sm text-muted-foreground"
             >
                 Drop a set here to take it out of its unit.
             </p>
         </section>
 
         <form
-            class="grid gap-2 rounded-xl border bg-muted/40 p-4"
+            class="flat-fill grid gap-2 rounded-xl border bg-muted/40 p-4"
             @submit.prevent="addUnit"
         >
             <label for="new-unit" class="text-sm font-medium">Add a unit</label>

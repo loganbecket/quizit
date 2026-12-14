@@ -152,8 +152,11 @@ function saveTest(): void {
     <Head :title="`Last ${recentCount}: ${course.name}`" />
 
     <div class="mx-auto flex w-full max-w-4xl flex-col gap-8 p-4 md:p-6">
-        <div class="flex flex-wrap items-start justify-between gap-4">
+        <div
+            class="flat-panel mb-8 flex flex-wrap items-start justify-between gap-4"
+        >
             <Heading
+                class="mb-0!"
                 :title="`Last ${recentCount} words`"
                 :description="
                     words.length < recentCount
@@ -191,10 +194,12 @@ function saveTest(): void {
         </div>
 
         <section class="grid gap-3">
-            <h2 class="text-lg font-semibold">Words ({{ words.length }})</h2>
+            <h2 class="flat-panel text-lg font-semibold">
+                Words ({{ words.length }})
+            </h2>
             <p
                 v-if="words.length === 0"
-                class="rounded-xl border border-dashed p-8 text-center text-muted-foreground"
+                class="rounded-xl border border-dashed bg-background p-8 text-center text-muted-foreground"
             >
                 No words yet. Add some on the vocabulary page.
             </p>

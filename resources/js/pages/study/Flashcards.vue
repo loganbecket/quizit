@@ -192,7 +192,9 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
     <Head :title="`Flashcards: ${props.deck.title}`" />
 
     <div class="mx-auto flex w-full max-w-3xl flex-col gap-6 p-4 md:p-6">
-        <div class="flex flex-wrap items-center justify-between gap-3">
+        <div
+            class="flat-panel flex flex-wrap items-center justify-between gap-3"
+        >
             <h1 class="text-xl font-semibold tracking-tight">
                 {{ props.deck.title }}
             </h1>
@@ -318,7 +320,7 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
             </button>
         </div>
 
-        <div class="flex items-center justify-center gap-6">
+        <div class="flat-panel flex items-center justify-center gap-6">
             <Button
                 variant="outline"
                 size="icon-lg"
@@ -369,7 +371,7 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
             </Button>
         </div>
 
-        <p class="text-center text-xs text-muted-foreground">
+        <p class="flat-panel text-center text-xs text-muted-foreground">
             Click the card or press the space bar to flip it. Press 1 for still
             learning or 2 for know it. Use the arrow keys to move between cards
             without sorting.
