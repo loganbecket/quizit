@@ -5,7 +5,6 @@ import { computed } from 'vue';
 import AppLogo from '@/components/AppLogo.vue';
 import FeatureRequestDialog from '@/components/FeatureRequestDialog.vue';
 import NavMain from '@/components/NavMain.vue';
-import NavUser from '@/components/NavUser.vue';
 import {
     Sidebar,
     SidebarContent,
@@ -87,7 +86,6 @@ const { isCurrentUrl } = useCurrentUrl();
                     </FeatureRequestDialog>
                 </SidebarMenuItem>
             </SidebarMenu>
-            <NavUser />
         </SidebarFooter>
     </Sidebar>
     <slot />

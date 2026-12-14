@@ -18,10 +18,14 @@ const FIGURE_SCALE = 0.84;
 const FIGURE_X = (SIZE - SIZE * FIGURE_SCALE) / 2;
 const FIGURE_Y = SIZE - SIZE * FIGURE_SCALE;
 
-/** The part of the picture that each view shows, as an SVG view box. */
+/**
+ * The part of the picture that each view shows, as an SVG view box. The head view centers
+ * the face. The hat view leaves room above the head for a tall hat.
+ */
 const VIEWS = {
     full: `0 0 ${SIZE} ${SIZE}`,
-    head: '40 0 200 200',
+    head: '45 33 190 190',
+    hat: '40 0 200 200',
     face: '78 70 124 124',
 } as const;
 

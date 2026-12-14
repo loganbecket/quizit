@@ -131,7 +131,7 @@ const tabs: Tab[] = [
         title: 'Hats',
         icon: Crown,
         sections: [
-            { kind: 'pictures', part: 'hat', title: 'Hat', view: 'head' },
+            { kind: 'pictures', part: 'hat', title: 'Hat', view: 'hat' },
             {
                 kind: 'colors',
                 part: 'hatColor',

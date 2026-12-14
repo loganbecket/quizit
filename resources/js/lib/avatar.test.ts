@@ -55,7 +55,7 @@ describe('avatarSvg', () => {
     });
 
     it('crops to the head', () => {
-        expect(avatarSvg(choices, 'head')).toContain('viewBox="40 0 200 200"');
+        expect(avatarSvg(choices, 'head')).toContain('viewBox="45 33 190 190"');
     });
 
     it('makes a data URI for an image', () => {
