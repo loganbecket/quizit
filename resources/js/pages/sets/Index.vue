@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, usePage } from '@inertiajs/vue3';
 import { BookOpen, FolderPlus, Layers, Plus } from '@lucide/vue';
 import CourseDialog from '@/components/CourseDialog.vue';
 import Heading from '@/components/Heading.vue';
@@ -7,8 +7,10 @@ import KnowledgeBar from '@/components/KnowledgeBar.vue';
 import MoveSetDialog from '@/components/MoveSetDialog.vue';
 import SetCard from '@/components/SetCard.vue';
 import StreakCard from '@/components/StreakCard.vue';
+import UserAvatar from '@/components/UserAvatar.vue';
 import { Button } from '@/components/ui/button';
 import { libraryCrumb } from '@/lib/breadcrumbs';
+import { edit as editAvatar } from '@/routes/avatar';
 import { show as showCourse } from '@/routes/courses';
 import { create } from '@/routes/sets';
 import type { CourseSummary, StudySetSummary } from '@/types';
@@ -26,6 +28,8 @@ defineProps<{
     studyHours: string[];
 }>();
 
+const page = usePage();
+
 function plural(count: number, word: string): string {
     return `${count} ${word}${count === 1 ? '' : 's'}`;
 }
@@ -36,10 +40,24 @@ function plural(count: number, word: string): string {
 
     <div class="mx-auto flex w-full max-w-5xl flex-col gap-8 p-4 md:p-6">
         <div class="flex flex-wrap items-start justify-between gap-4">
-            <Heading
-                title="Library"
-                description="Your courses and sets. Pick a set to study it."
-            />
+            <div class="flex items-start gap-4">
+                <Link
+                    :href="editAvatar()"
+                    class="shrink-0 rounded-full transition outline-none hover:scale-105 focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                    title="Change your avatar"
+                >
+                    <UserAvatar
+                        :avatar="page.props.auth.user.avatar"
+                        view="head"
+                        alt="Change your avatar"
+                        class="size-14 overflow-hidden rounded-full"
+                    />
+                </Link>
+                <Heading
+                    title="Library"
+                    description="Your courses and sets. Pick a set to study it."
+                />
+            </div>
             <div class="flex flex-wrap gap-2">
                 <CourseDialog>
                     <Button variant="outline">

@@ -12,6 +12,8 @@
         "test": "vp test run"
     },
     "dependencies": {
+        "@dicebear/core": "^11.2.0",
+        "@dicebear/styles": "^11.2.0",
         "@inertiajs/vite": "^3.0.0",
         "@inertiajs/vue3": "^3.0.0",
         "@lucide/vue": "^1.17.0",
