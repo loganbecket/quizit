@@ -110,13 +110,13 @@ function submit(): void {
             :description="`Choose what from ${course.name} the test covers. Whole units and the whole course include anything that you add to them later.`"
         />
 
-        <div class="grid gap-2">
+        <div class="flat-panel grid gap-2">
             <Label for="test-name">Test name</Label>
             <Input id="test-name" v-model="form.name" required />
             <InputError :message="form.errors.name" />
         </div>
 
-        <div class="flex flex-wrap items-center gap-2">
+        <div class="flat-panel flex flex-wrap items-center gap-2">
             <span class="text-sm text-muted-foreground">Quick picks:</span>
             <Button
                 type="button"

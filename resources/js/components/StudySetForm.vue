@@ -224,7 +224,7 @@ function submit(): void {
 
 <template>
     <form class="flex flex-col gap-6" @submit.prevent="submit">
-        <div class="grid gap-4">
+        <div class="flat-panel grid gap-4">
             <div class="grid gap-2">
                 <Label for="title">Title</Label>
                 <Input id="title" v-model="form.title" required />
@@ -323,7 +323,9 @@ function submit(): void {
             />
             <InputError :message="vocabularyError" />
         </section>
-        <div class="flex flex-wrap items-center justify-between gap-2">
+        <div
+            class="flat-panel flex flex-wrap items-center justify-between gap-2"
+        >
             <h2 class="text-lg font-semibold">
                 Cards
                 <span class="text-sm font-normal text-muted-foreground">

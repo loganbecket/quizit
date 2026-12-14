@@ -245,3 +245,26 @@
     --design-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='192' height='192' viewBox='0 0 192 192'%3E%3Cpolygon points='35.2,26.2 37.6,31.9 43.8,32.4 39.1,36.5 40.5,42.5 35.2,39.2 29.9,42.5 31.3,36.5 26.6,32.4 32.8,31.9'/%3E%3Cpath transform='translate(137.6 48.0) scale(0.7)' d='M0 9C-14 0-10-11-4-11C-1-11 0-8 0-7C0-8 1-11 4-11C10-11 14 0 0 9Z'/%3E%3Cpath transform='translate(51.2 147.2)' d='M-18 0q6-10 12 0t12 0t12 0' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath transform='translate(131.2 140.8)' d='M-4 -4a8 8 0 1 1 8 8a4 4 0 1 1 -4 -4' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpolygon transform='translate(86.4 99.2) rotate(0)' points='0,-10 9.0,6.0 -9.0,6.0'/%3E%3Ccircle cx='166.4' cy='166.4' r='6'/%3E%3Ccircle cx='83.2' cy='28.8' r='2.5'/%3E%3Ccircle cx='176.0' cy='99.2' r='2'/%3E%3Ccircle cx='44.8' cy='92.8' r='2'/%3E%3C/svg%3E");
     --design-size: 192px;
 }
+
+/*
+ * Form fields are see-through by default. On the page itself, outside a card, a background
+ * design would show through them, so they get a solid page color underneath. Dark mode
+ * keeps its light tint on top of that color.
+ */
+.bg-design
+    :is([data-slot='input'], [data-slot='textarea'], textarea, select):not(
+        .bg-card *
+    ) {
+    background-color: var(--background);
+}
+
+.dark
+    .bg-design
+    :is([data-slot='input'], [data-slot='textarea'], textarea, select):not(
+        .bg-card *
+    ) {
+    background-image: linear-gradient(
+        color-mix(in oklab, var(--input) 30%, transparent),
+        color-mix(in oklab, var(--input) 30%, transparent)
+    );
+}
